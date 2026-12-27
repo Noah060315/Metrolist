@@ -5,7 +5,6 @@ import android.os.Handler
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.C
 import androidx.media3.common.Format
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -15,7 +14,6 @@ import androidx.media3.common.audio.AudioProcessorChain
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.decoder.DecoderInputBuffer
-import androidx.media3.decoder.opus.LibopusAudioRenderer
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -33,7 +31,10 @@ import androidx.media3.exoplayer.source.MediaSource
 import com.metrolist.shared.playback.InstantSilenceDetector
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.playback.instantSilenceSeekTarget
+import com.metrolist.shared.settings.AudioDecoderMode
 import com.metrolist.shared.settings.Settings
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegAudioRenderer
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -57,7 +59,7 @@ internal class SilenceSkippingSupport(
     vararg extraProcessors: AudioProcessor,
     onAudioOutputEvent: ((String, Map<String, String>) -> Unit)? = null,
     onOutputSignal: (AudioOutputSignal) -> Unit = {},
-    /** Runs first, so the equalizer applies to the mix it splices in. */
+    /** Runs first so downstream audio processors apply to the mix it splices in. */
     private val splice: AutomixSpliceAudioProcessor? = null,
 ) {
     @Volatile var audioOffloadPreferences: AudioOffloadPreferences = AudioOffloadPreferences.DEFAULT
@@ -71,15 +73,13 @@ internal class SilenceSkippingSupport(
     val positionDiagnostics: Map<String, String> get() = audioPositionDiagnostics.details
     val lastOutputOffloaded: Boolean get() = audioPositionDiagnostics.lastOutputOffloaded
 
-    @Volatile private var equalizer: EqualizerAudioProcessor? = null
-
     @Volatile
     var audioOutputDetails: Map<String, String> = emptyMap()
         private set
 
     fun pollPlaybackHead(): PlaybackHeadSample? = audioPositionDiagnostics.pollPlaybackHead()
 
-    fun audioDiagnosticDetails(): Map<String, String> = positionDiagnostics + audioOutputDetails + equalizer?.diagnosticDetails().orEmpty()
+    fun audioDiagnosticDetails(): Map<String, String> = positionDiagnostics + audioOutputDetails
 
     val renderersFactory =
         object : DefaultRenderersFactory(context) {
@@ -88,14 +88,13 @@ internal class SilenceSkippingSupport(
                 enableFloatOutput: Boolean,
                 enableAudioOutputPlaybackParams: Boolean,
             ): AudioSink {
-                val equalizer = EqualizerAudioProcessor().also { this@SilenceSkippingSupport.equalizer = it }
                 val sink =
                     pitchSafeAudioSink(
                         context,
                         enableAudioOutputPlaybackParams,
                         playoutTracker.wrap(
                             musicAudioProcessorChain(
-                                *listOfNotNull(splice, splice?.resampler, equalizer).toTypedArray(),
+                                *listOfNotNull(splice, splice?.resampler).toTypedArray(),
                                 *extraProcessors,
                                 detector,
                             ),
@@ -130,14 +129,12 @@ internal class SilenceSkippingSupport(
                 eventListener: AudioRendererEventListener,
                 out: ArrayList<Renderer>,
             ) {
-                // Keep MediaCodecAudioRenderer available for Opus hardware offload, while preferring in-process libopus for PCM decoding.
-                val startIndex = out.size
                 val mixSink = audioSink as? AutomixAudioSink
-                var streamOffsetUs = 0L
-                out.add(
+
+                fun buildDeviceRenderer(): Renderer =
                     object : MediaCodecAudioRenderer(
                         context,
-                        LibopusCodecAdapter.Factory(codecAdapterFactory) { streamOffsetUs },
+                        codecAdapterFactory,
                         mediaCodecSelector,
                         enableDecoderFallback,
                         eventHandler,
@@ -150,7 +147,6 @@ internal class SilenceSkippingSupport(
                             offsetUs: Long,
                             mediaPeriodId: MediaSource.MediaPeriodId,
                         ) {
-                            streamOffsetUs = offsetUs
                             super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
                             mixSink?.onStreamChanged(
                                 timeline,
@@ -172,18 +168,30 @@ internal class SilenceSkippingSupport(
 
                         override fun shouldSkipDecoderInputBuffer(buffer: DecoderInputBuffer): Boolean =
                             mixSink?.skipPreroll(buffer.timeUs) == true || super.shouldSkipDecoderInputBuffer(buffer)
-                    },
-                )
-                out.add(
-                    startIndex,
-                    OffloadDeferringLibopusAudioRenderer(
-                        eventHandler = eventHandler,
-                        eventListener = eventListener,
-                        audioSink = audioSink,
-                        offloadPreferences = { this@SilenceSkippingSupport.audioOffloadPreferences },
-                        mixing = { mixing },
-                    ),
-                )
+                    }
+
+                val ffmpegAvailable = FfmpegLibrary.isAvailable()
+                when (Settings.shared.audioDecoderMode) {
+                    AudioDecoderMode.DEVICE_ONLY -> {
+                        out.add(buildDeviceRenderer())
+                    }
+
+                    AudioDecoderMode.FFMPEG_ONLY -> {
+                        if (ffmpegAvailable) {
+                            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+                        } else {
+                            Timber.w("FFmpeg decoder library unavailable; falling back to device decoders")
+                            out.add(buildDeviceRenderer())
+                        }
+                    }
+
+                    AudioDecoderMode.BOTH -> {
+                        out.add(buildDeviceRenderer())
+                        if (ffmpegAvailable) {
+                            out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
+                        }
+                    }
+                }
             }
         }
 
@@ -437,32 +445,5 @@ internal class SilenceDetectorAudioProcessor : BaseAudioProcessor() {
         passthrough.reset()
         detector = null
         resetTracking()
-    }
-}
-
-private class OffloadDeferringLibopusAudioRenderer(
-    eventHandler: Handler,
-    eventListener: AudioRendererEventListener,
-    private val audioSink: AudioSink,
-    private val offloadPreferences: () -> AudioOffloadPreferences,
-    private val mixing: () -> Boolean,
-) : LibopusAudioRenderer(eventHandler, eventListener, audioSink) {
-    override fun supportsFormatInternal(format: Format): Int {
-        // Both items must select MediaCodecAudioRenderer or Media3 finalizes the outgoing stream.
-        if (mixing()) return C.FORMAT_UNSUPPORTED_TYPE
-        val preferences = offloadPreferences()
-        if (
-            preferences.audioOffloadMode != AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED &&
-            MimeTypes.AUDIO_OPUS.equals(format.sampleMimeType, ignoreCase = true)
-        ) {
-            val support = audioSink.getFormatOffloadSupport(format)
-            if (support.isFormatSupported &&
-                (!preferences.isGaplessSupportRequired || support.isGaplessSupported) &&
-                (!preferences.isSpeedChangeSupportRequired || support.isSpeedChangeSupported)
-            ) {
-                return C.FORMAT_UNSUPPORTED_SUBTYPE
-            }
-        }
-        return super.supportsFormatInternal(format)
     }
 }

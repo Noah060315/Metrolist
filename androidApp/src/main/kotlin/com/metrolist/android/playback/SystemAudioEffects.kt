@@ -57,20 +57,45 @@ internal class SystemAudioEffects(
     }
 }
 
+private const val SAMSUNG_SOUNDALIVE_PACKAGE = "com.sec.android.app.soundalive"
+
 internal fun launchSystemEqualizer(
     context: Context,
     sessionId: Int,
     launch: (Intent) -> Unit,
 ): Boolean {
-    if (sessionId <= 0) return false
-    return try {
-        launch(audioEffectIntent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL, context.packageName, sessionId))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
+    val packageManager = context.packageManager
+    val resolvedSessionId = sessionId.coerceAtLeast(0)
+    val candidates =
+        buildList {
+            add(
+                audioEffectIntent(
+                    AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL,
+                    context.packageName,
+                    resolvedSessionId,
+                ).setPackage(SAMSUNG_SOUNDALIVE_PACKAGE),
+            )
+            add(
+                audioEffectIntent(
+                    AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL,
+                    context.packageName,
+                    resolvedSessionId,
+                ),
+            )
+            packageManager.getLaunchIntentForPackage(SAMSUNG_SOUNDALIVE_PACKAGE)?.let(::add)
+        }
+    for (intent in candidates) {
+        if (intent.resolveActivity(packageManager) == null) continue
+        try {
+            launch(intent)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            continue
+        } catch (_: SecurityException) {
+            continue
+        }
     }
+    return false
 }
 
 private fun audioEffectIntent(
@@ -78,7 +103,10 @@ private fun audioEffectIntent(
     packageName: String,
     sessionId: Int,
 ): Intent =
-    Intent(action)
-        .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-        .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
-        .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+    Intent(action).apply {
+        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+        if (sessionId > 0) {
+            putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
+        }
+    }

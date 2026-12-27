@@ -158,6 +158,7 @@ data class SharedSettingsHost(
     val refreshablePages: Set<SettingsPageId> = emptySet(),
     val onPageRefresh: (SettingsPageId) -> Unit = {},
     val rememberMetroEqProfilePicker: (@Composable (onPicked: (fileName: String, content: String) -> Unit) -> () -> Unit)? = null,
+    val onOpenSystemEqualizer: (() -> Unit)? = null,
 )
 
 enum class SettingsControl {

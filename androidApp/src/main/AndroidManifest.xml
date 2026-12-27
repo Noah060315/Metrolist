@@ -76,6 +76,10 @@
         <intent>
             <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
+        <package android:name="com.sec.android.app.soundalive" />
+        <intent>
+            <action android:name="com.sec.android.app.soundalive.action.SHOW_EQUALIZER" />
+        </intent>
     </queries>
 
     <application

@@ -63,7 +63,7 @@ import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.deviceconnect.DcLocalPlaybackState
 import com.metrolist.shared.deviceconnect.DeviceConnectControllerClock
 import com.metrolist.shared.equalizer.AudioSpectrumMeter
-import com.metrolist.shared.equalizer.EqualizerProfiles
+import com.metrolist.shared.equalizer.EqualizerConfiguration
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
@@ -100,6 +100,7 @@ import com.metrolist.shared.playback.playbackCrossfadeProgress
 import com.metrolist.shared.playback.playbackFailureCategory
 import com.metrolist.shared.playback.playbackOutputGain
 import com.metrolist.shared.playback.songsShareAlbum
+import com.metrolist.shared.settings.AudioDecoderMode
 import com.metrolist.shared.settings.MixedPlaylists
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -460,6 +461,7 @@ class ExoPlaybackPlayer(
     private val pendingVolumeLogs = mutableMapOf<Player, Job>()
     private val systemAudioEffects = SystemAudioEffects(this.context)
     private var sharedAudioSessionId = Util.generateAudioSessionId(this.context)
+    private var activeDecoderMode = Settings.shared.audioDecoderMode
     private var exo = createPlayer()
     private val _playbackState = MutableStateFlow(exo.playbackState)
     private val tempoPitchLock = Any()
@@ -1224,7 +1226,7 @@ class ExoPlaybackPlayer(
             startup.await()
             snapshotFlow {
                 Triple(
-                    EqualizerProfiles.configuration,
+                    Settings.shared.audioDecoderMode,
                     Triple(Settings.shared.skipSilence, Settings.shared.crossfadeEnabled, isMixQueue()),
                     Settings.shared.audioNormalization to Settings.shared.loudnessLevel,
                 )
@@ -1533,6 +1535,11 @@ class ExoPlaybackPlayer(
     }
 
     override fun applyAudioPreferences() {
+        val desiredDecoderMode = Settings.shared.audioDecoderMode
+        if (desiredDecoderMode != activeDecoderMode) {
+            rebuildForDecoderMode(desiredDecoderMode)
+            return
+        }
         val splice = spliceProcessors[exo]
         val mixing = isMixQueue()
         val inBlend = nextStarted || automixTransition?.let { getRealtimePositionMs() >= it.fadeStartMs } == true
@@ -1551,8 +1558,60 @@ class ExoPlaybackPlayer(
         normalizationProcessors.forEach { (player, processor) ->
             if (!holdGain || player !== exo) processor.refreshGain()
         }
+        updateOffloadPreferences(exo)
+        nextPlayer?.let { updateOffloadPreferences(it) }
         applyPlaybackGains()
         if (restart) exo.prepare()
+    }
+
+    private fun rebuildForDecoderMode(mode: AudioDecoderMode) {
+        activeDecoderMode = mode
+        finishFadingOut()
+        cancelNextInternal()
+        val previous = exo
+        val positionMs = previous.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = previous.playWhenReady
+        val previousResource = currentResource
+        val previousRepeatMode = previous.repeatMode
+        val surface = activeVideoSurface
+        val wasMixing = spliceProcessors[previous]?.mixing == true
+        val params = currentTempoPitch()
+        val replacement =
+            createPlayer(
+                role = AndroidPlaybackPlayerRole.PRIMARY,
+                audioSessionId = sharedAudioSessionId,
+            )
+        spliceProcessors[replacement]?.mixing = wasMixing
+        normalizationProcessors[replacement]?.resource = previousResource
+        replacement.setPreferredAudioDevice(preferredAudioDevice)
+        replacement.repeatMode = previousRepeatMode
+        setPlaybackParameters(replacement, params)
+        removeVideoSurface(previous, surface)
+        detachPlayerListeners(previous)
+        // Keep the shared audio effects session open while the outgoing player releases.
+        systemAudioEffects.attach(replacement)
+        replaceAudioOutput(
+            outgoing = previous,
+            incoming = replacement,
+            releaseOutgoing = { releasePlayer(previous) },
+            promoteIncoming = {
+                offloadSleepStallTracker.reset()
+                exo = replacement
+                attachPlayerListeners(replacement)
+                updateOffloadPreferences(replacement)
+                setVideoTrackEnabled(
+                    replacement,
+                    previousResource?.hasVideo == true && (surface != null || isVideoTransitionPending()),
+                )
+                applyVideoSurface(replacement, surface)
+                replacement.setAudioAttributes(playbackAudioAttributes, shouldHandleAudioFocus())
+                applyPlaybackGains()
+                if (previousResource != null) {
+                    restoreCurrentPlaylistItem(positionMs)
+                    replacement.playWhenReady = wasPlaying
+                }
+            },
+        )
     }
 
     override fun setAudioOutputEnabled(enabled: Boolean) {
@@ -2500,10 +2559,11 @@ class ExoPlaybackPlayer(
         val normalizationGain = resource.normalizationGain()
         val canOffload =
             startup.isReady && player === exo && normalizationProcessors[player] != null &&
+                Settings.shared.audioDecoderMode != AudioDecoderMode.FFMPEG_ONLY &&
                 silenceSupport.keys.none { it !== player && it.audioSessionId == player.audioSessionId } &&
                 (nextPlaylistIndex == C.INDEX_UNSET || nextResource.normalizationGain() <= 1f) &&
                 AudioOffloadEligibility(
-                    equalizer = EqualizerProfiles.configuration,
+                    equalizer = EqualizerConfiguration(null, 0.0),
                     normalizationGain = normalizationGain,
                     skipSilence = Settings.shared.skipSilence,
                     speed = parameters.speed,
@@ -4429,11 +4489,9 @@ class ExoPlaybackPlayer(
                 },
             )
             if (startup.isReady) {
-                val equalizer = EqualizerProfiles.configuration
-                put("metroEqEnabled", (equalizer.profile != null).toString())
-                put("metroEqPreampDb", equalizer.preampDb.toString())
+                put("audioDecoderMode", Settings.shared.audioDecoderMode.name)
             }
-            put("appSessionEffects", "none; MetroEQ and normalization process PCM")
+            put("appSessionEffects", "system; normalization processes PCM")
             put("externalSessionEffects", "requires AudioFlinger dump")
         }
 

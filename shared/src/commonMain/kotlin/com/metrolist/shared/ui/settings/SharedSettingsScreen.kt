@@ -143,7 +143,12 @@ fun SharedSettingsScreen(
     val openedForAiSetup = rememberSaveable { host.initialPage == SettingsPageId.LYRICS_AI_SETUP }
     val settingsHost =
         host.copy(
-            availablePages = host.availablePages + SettingsPageId.EQUALIZER,
+            availablePages =
+                if (host.platform == SettingsPlatform.ANDROID) {
+                    host.availablePages
+                } else {
+                    host.availablePages + SettingsPageId.EQUALIZER
+                },
             pageContent = { page, onBack, onNavigate ->
                 if (page == SettingsPageId.EQUALIZER) {
                     MetroEqScreen(
