@@ -6,11 +6,13 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
 import android.graphics.RectF
+import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -23,14 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -729,7 +734,45 @@ internal actual fun PlatformArtworkBackgroundCanvas(
     style: ArtworkBackdropStyle,
 ) {
     val renderer = remember { if (Build.VERSION.SDK_INT >= 33) ArtworkShaderRenderer() else null }
-    if (Build.VERSION.SDK_INT >= 33 && renderer?.available == true) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && style.mirrorSeam <= 0f) {
+        Box(modifier.fillMaxSize()) {
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        clip = true
+                        if (style.blurRadiusPx >= 0.5f) {
+                            renderEffect =
+                                RenderEffect
+                                    .createBlurEffect(
+                                        style.blurRadiusPx,
+                                        style.blurRadiusPx,
+                                        Shader.TileMode.MIRROR,
+                                    ).asComposeRenderEffect()
+                        }
+                    },
+            ) {
+                val crop = artworkCrop(size.width, size.height, artwork.width.toFloat() / artwork.height, style)
+                drawImage(
+                    artwork,
+                    dstOffset = IntOffset(crop[0].toInt(), crop[1].toInt()),
+                    dstSize = IntSize(crop[2].toInt().coerceAtLeast(1), crop[3].toInt().coerceAtLeast(1)),
+                )
+            }
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color.Black.copy(alpha = style.scrimAlpha))
+                if (style.lyricsGradient) {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = 0.12f),
+                            0.52f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.42f),
+                        ),
+                    )
+                }
+            }
+        }
+    } else if (Build.VERSION.SDK_INT >= 33 && renderer?.available == true) {
         val rawBitmap = remember(artwork) { artwork.asAndroidBitmap() }
         var viewportSize by remember { mutableStateOf(IntSize.Zero) }
         LaunchedEffect(renderer, rawBitmap, viewportSize, style) {

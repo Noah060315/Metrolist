@@ -182,6 +182,8 @@ import com.metrolist.shared.constants.MusicMembershipKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
 import com.metrolist.shared.constants.MusicVideoQualityKey
+import com.metrolist.shared.constants.NativeWindowBlurEnabledKey
+import com.metrolist.shared.constants.NativeWindowBlurRadiusKey
 import com.metrolist.shared.constants.OfflineModeKey
 import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
@@ -198,6 +200,7 @@ import com.metrolist.shared.constants.PlaybackClientStatsLaunchesKey
 import com.metrolist.shared.constants.PlaybackPitchKey
 import com.metrolist.shared.constants.PlaybackSpeedKey
 import com.metrolist.shared.constants.PlayerActionsAtBottomKey
+import com.metrolist.shared.constants.PlayerBackgroundBlurRadiusKey
 import com.metrolist.shared.constants.PlayerConfigRemoteEtagKey
 import com.metrolist.shared.constants.PlayerConfigRemoteSourceUrlKey
 import com.metrolist.shared.constants.PlaylistCollectionSortingsKey
@@ -474,6 +477,9 @@ class Settings(
     val isPlayerCastButtonVisible: Boolean
         get() = (castEnabled || deviceConnectEnabled) && showPlayerCastButton
     var playerBackgroundStyle by preference(PlayerBackgroundStyle.SOLID)
+    var playerBackgroundBlurRadius by preference(PlayerBackgroundBlurRadiusKey, 60f)
+    var nativeWindowBlurEnabled by preference(NativeWindowBlurEnabledKey, true)
+    var nativeWindowBlurRadius by preference(NativeWindowBlurRadiusKey, 32f)
     var sliderStyle by preference(SliderStyle.DEFAULT)
     var sliderTrackThicknessDp by preference(SliderTrackThicknessDpKey, 5f)
     var playbackSpeed by preference(PlaybackSpeedKey, 1f)
@@ -1677,6 +1683,8 @@ class Settings(
                     CarLightsDeviceNameKey,
                     AudioOffloadFailedBuildKey,
                     AudioDecoderModeKey,
+                    NativeWindowBlurEnabledKey,
+                    NativeWindowBlurRadiusKey,
                     PlayAlongsideOtherAppsKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",

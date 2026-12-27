@@ -80,6 +80,7 @@ import coil3.request.SuccessResult
 import coil3.size.Scale
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ArtworkCropRect
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.LiquidBackground
@@ -240,8 +241,9 @@ internal fun PlayerBlurredArtworkBackground(
     isLyricsVisible: Boolean = true,
 ) {
     val density = LocalDensity.current
-    val playerBackgroundBlurRadiusPx = with(density) { 150.dp.toPx() }
-    val lyricsBackgroundBlurRadiusPx = with(density) { 180.dp.toPx() }
+    val baseBlurDp = Settings.shared.playerBackgroundBlurRadius.coerceIn(0f, 150f)
+    val playerBackgroundBlurRadiusPx = with(density) { baseBlurDp.dp.toPx() }
+    val lyricsBackgroundBlurRadiusPx = with(density) { (baseBlurDp * 1.2f).coerceAtMost(180f).dp.toPx() }
     BlurredArtworkBackground(
         url = thumbnailUrl,
         modifier = Modifier.fillMaxSize(),

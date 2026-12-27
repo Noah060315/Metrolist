@@ -40,6 +40,7 @@ import com.metrolist.shared.ui.navigation.NavigationPopupOrigin
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.resetPopupSource
 import com.metrolist.shared.ui.theme.currentAppearanceLocals
+import com.metrolist.shared.ui.utils.ApplyNativeDialogWindowBlur
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.Dialog as PlatformDialog
@@ -182,6 +183,7 @@ fun Dialog(
     val appearanceLocals = currentAppearanceLocals()
     PlatformDialog(onDismissRequest, properties) {
         CompositionLocalProvider(*appearanceLocals) {
+            ApplyNativeDialogWindowBlur()
             Box(Modifier.popupMotion()) { content() }
         }
     }

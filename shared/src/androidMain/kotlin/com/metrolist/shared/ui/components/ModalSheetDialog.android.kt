@@ -14,6 +14,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import com.metrolist.shared.ui.utils.ApplyNativeDialogWindowBlur
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -37,6 +38,7 @@ internal actual fun ModalSheetDialog(
                 dismissOnClickOutside = properties.shouldDismissOnClickOutside,
             ),
     ) {
+        ApplyNativeDialogWindowBlur()
         val progress by rememberSheetBackProgress(
             enabled = properties.shouldDismissOnBackPress,
             onBack = { onDismiss.value() },

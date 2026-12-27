@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
 import com.metrolist.shared.ui.theme.currentAppearanceLocals
+import com.metrolist.shared.ui.utils.ApplyNativeDialogWindowBlur
+import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.BasicAlertDialog as MaterialBasicAlertDialog
 
@@ -29,6 +31,7 @@ fun BasicAlertDialog(
         modifier.popupMotion(),
         properties,
     ) {
+        ApplyNativeDialogWindowBlur()
         CompositionLocalProvider(*appearanceLocals, content = content)
     }
 }
@@ -52,10 +55,22 @@ fun AlertDialog(
     outlineActions: Boolean = true,
 ) {
     val appearanceLocals = currentAppearanceLocals()
-    val scaled = { slot: @Composable () -> Unit -> @Composable { CompositionLocalProvider(*appearanceLocals, content = slot) } }
+    val effectiveContainerColor =
+        if (LocalNativeWindowBlurActive.current) {
+            containerColor.copy(alpha = (containerColor.alpha * 0.9f).coerceIn(0f, 1f))
+        } else {
+            containerColor
+        }
+    val scaled = { slot: @Composable () -> Unit ->
+        @Composable {
+            ApplyNativeDialogWindowBlur()
+            CompositionLocalProvider(*appearanceLocals, content = slot)
+        }
+    }
     // Material buttons only draw a faint focus layer; outline the focused action for remotes and keyboards.
     val action = { slot: @Composable () -> Unit ->
         @Composable {
+            ApplyNativeDialogWindowBlur()
             CompositionLocalProvider(*appearanceLocals) {
                 Box(if (outlineActions) Modifier.materialFocusOutline(CircleShape) else Modifier) { slot() }
             }
@@ -70,7 +85,7 @@ fun AlertDialog(
         title = title?.let(scaled),
         text = text?.let(scaled),
         shape = shape,
-        containerColor = containerColor,
+        containerColor = effectiveContainerColor,
         iconContentColor = iconContentColor,
         titleContentColor = titleContentColor,
         textContentColor = textContentColor,
