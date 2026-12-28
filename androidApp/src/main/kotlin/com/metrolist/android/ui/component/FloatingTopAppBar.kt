@@ -7,7 +7,9 @@
 
 package com.metrolist.android.ui.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -35,17 +37,34 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 
 private val FloatingBarElementSize = 48.dp
 private val FloatingBarElementShadow = 4.dp
+private val OneUiFloatingBarElementShadow = 2.dp
 
 /** Modifier that makes any 48dp action (such as the account button) look like a floating circle. */
 @Composable
-fun Modifier.floatingBarCircle(): Modifier =
-    this
+fun Modifier.floatingBarCircle(): Modifier {
+    val oneUi = LocalOneUiDesign.current
+    val elevation = if (oneUi) OneUiFloatingBarElementShadow else FloatingBarElementShadow
+    val container = if (oneUi) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    return this
         .size(FloatingBarElementSize)
-        .shadow(FloatingBarElementShadow, CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+        .shadow(elevation, CircleShape)
+        .background(container, CircleShape)
+        .then(
+            if (oneUi) {
+                Modifier.border(
+                    BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant),
+                    CircleShape,
+                )
+            } else {
+                Modifier
+            },
+        )
+}
 
 /**
  * Icon button used by the top bar. Renders as a plain [IconButton] in the classic top bar,
@@ -59,16 +78,29 @@ fun TopBarIconButton(
     content: @Composable () -> Unit,
 ) {
     if (floating) {
+        val oneUi = LocalOneUiDesign.current
+        val elevation = if (oneUi) OneUiFloatingBarElementShadow else FloatingBarElementShadow
+        val container = if (oneUi) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh
         FilledTonalIconButton(
             onClick = onClick,
             modifier =
                 modifier
                     .size(FloatingBarElementSize)
-                    .shadow(FloatingBarElementShadow, CircleShape),
+                    .shadow(elevation, CircleShape)
+                    .then(
+                        if (oneUi) {
+                            Modifier.border(
+                                BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant),
+                                CircleShape,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
             shape = CircleShape,
             colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = container,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             content = content,
@@ -94,6 +126,7 @@ fun FloatingTopAppBar(
     subtitle: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
+    val oneUi = LocalOneUiDesign.current
     Row(
         modifier =
             modifier
@@ -106,9 +139,15 @@ fun FloatingTopAppBar(
         Surface(
             modifier = Modifier.weight(1f).height(FloatingBarElementSize),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = if (oneUi) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = FloatingBarElementShadow,
+            shadowElevation = if (oneUi) OneUiFloatingBarElementShadow else FloatingBarElementShadow,
+            border =
+                if (oneUi) {
+                    BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant)
+                } else {
+                    null
+                },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 20.dp),

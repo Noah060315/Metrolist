@@ -2,7 +2,9 @@ package com.metrolist.shared.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -10,8 +12,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogProperties
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.theme.currentAppearanceLocals
 import com.metrolist.shared.ui.utils.ApplyNativeDialogWindowBlur
+import com.metrolist.shared.ui.utils.ApplyOneUiDialogGravity
 import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.BasicAlertDialog as MaterialBasicAlertDialog
@@ -32,6 +37,7 @@ fun BasicAlertDialog(
         properties,
     ) {
         ApplyNativeDialogWindowBlur()
+        ApplyOneUiDialogGravity()
         CompositionLocalProvider(*appearanceLocals, content = content)
     }
 }
@@ -55,15 +61,29 @@ fun AlertDialog(
     outlineActions: Boolean = true,
 ) {
     val appearanceLocals = currentAppearanceLocals()
-    val effectiveContainerColor =
-        if (LocalNativeWindowBlurActive.current) {
-            containerColor.copy(alpha = (containerColor.alpha * 0.9f).coerceIn(0f, 1f))
+    val oneUi = LocalOneUiDesign.current
+    val effectiveShape =
+        if (oneUi && shape == AlertDialogDefaults.shape) {
+            RoundedCornerShape(OneUiTokens.DialogCornerRadius)
+        } else {
+            shape
+        }
+    val baseContainerColor =
+        if (oneUi && containerColor == AlertDialogDefaults.containerColor) {
+            MaterialTheme.colorScheme.surfaceContainer
         } else {
             containerColor
+        }
+    val effectiveContainerColor =
+        if (LocalNativeWindowBlurActive.current) {
+            baseContainerColor.copy(alpha = (baseContainerColor.alpha * 0.9f).coerceIn(0f, 1f))
+        } else {
+            baseContainerColor
         }
     val scaled = { slot: @Composable () -> Unit ->
         @Composable {
             ApplyNativeDialogWindowBlur()
+            ApplyOneUiDialogGravity()
             CompositionLocalProvider(*appearanceLocals, content = slot)
         }
     }
@@ -71,6 +91,7 @@ fun AlertDialog(
     val action = { slot: @Composable () -> Unit ->
         @Composable {
             ApplyNativeDialogWindowBlur()
+            ApplyOneUiDialogGravity()
             CompositionLocalProvider(*appearanceLocals) {
                 Box(if (outlineActions) Modifier.materialFocusOutline(CircleShape) else Modifier) { slot() }
             }
@@ -84,7 +105,7 @@ fun AlertDialog(
         icon = icon?.let(scaled),
         title = title?.let(scaled),
         text = text?.let(scaled),
-        shape = shape,
+        shape = effectiveShape,
         containerColor = effectiveContainerColor,
         iconContentColor = iconContentColor,
         titleContentColor = titleContentColor,

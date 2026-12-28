@@ -42,6 +42,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import androidx.compose.material3.ShortNavigationBar
 import androidx.compose.material3.ShortNavigationBarArrangement
 import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
@@ -90,6 +92,8 @@ import com.metrolist.shared.generated.resources.drag_to_reorder_x
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.stringResource
@@ -640,41 +644,61 @@ private fun <T> SlimNavigationBarContent(
     itemModifier: @Composable (T) -> Modifier,
     isCompact: Boolean,
 ) {
-    ShortNavigationBar(
-        modifier =
-            Modifier
-                .background(containerColor)
-                .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
-                .height(56.dp),
-        containerColor = containerColor,
-        windowInsets = WindowInsets(0),
-        arrangement =
-            if (isCompact) {
-                ShortNavigationBarArrangement.EqualWeight
-            } else {
-                ShortNavigationBarArrangement.Centered
-            },
-    ) {
-        items.forEach { item ->
-            val selected = item.key == selectedKey
-            ShortNavigationBarItem(
-                selected = selected,
-                onClick = { onSelect(item.key) },
-                icon = {
-                    Icon(
-                        imageVector = if (selected) item.selectedIcon else item.icon,
-                        contentDescription = item.label,
-                    )
-                },
-                label = null,
-                iconPosition =
-                    if (isCompact) {
-                        NavigationItemIconPosition.Top
-                    } else {
-                        NavigationItemIconPosition.Start
-                    },
-                modifier = itemModifier(item.key),
+    val oneUi = LocalOneUiDesign.current
+    Column {
+        if (oneUi) {
+            HorizontalDivider(
+                thickness = OneUiTokens.DividerThickness,
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
+        }
+        ShortNavigationBar(
+            modifier =
+                Modifier
+                    .background(containerColor)
+                    .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
+                    .height(56.dp),
+            containerColor = containerColor,
+            windowInsets = WindowInsets(0),
+            arrangement =
+                if (isCompact) {
+                    ShortNavigationBarArrangement.EqualWeight
+                } else {
+                    ShortNavigationBarArrangement.Centered
+                },
+        ) {
+            val itemColors =
+                if (oneUi) {
+                    ShortNavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    ShortNavigationBarItemDefaults.colors()
+                }
+            items.forEach { item ->
+                val selected = item.key == selectedKey
+                ShortNavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelect(item.key) },
+                    icon = {
+                        Icon(
+                            imageVector = if (selected) item.selectedIcon else item.icon,
+                            contentDescription = item.label,
+                        )
+                    },
+                    label = null,
+                    colors = itemColors,
+                    iconPosition =
+                        if (isCompact) {
+                            NavigationItemIconPosition.Top
+                        } else {
+                            NavigationItemIconPosition.Start
+                        },
+                    modifier = itemModifier(item.key),
+                )
+            }
         }
     }
 }

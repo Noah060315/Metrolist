@@ -50,6 +50,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -125,6 +126,8 @@ import com.metrolist.shared.ui.navigation.PredictiveNavigationContent
 import com.metrolist.shared.ui.navigation.rememberHingeSplitState
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.widthBreakpoint
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -444,7 +447,12 @@ private fun CompactSettingsHome(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = surfaceContainerColor,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor =
+                            if (LocalOneUiDesign.current) {
+                                surfaceContainerColor
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
                     ),
                 scrollBehavior = scrollBehavior,
             )
@@ -533,7 +541,12 @@ private fun CompactSettingsDetail(
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = surfaceContainerColor,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        scrolledContainerColor =
+                            if (LocalOneUiDesign.current) {
+                                surfaceContainerColor
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
                     ),
                 scrollBehavior = scrollBehavior,
             )
@@ -807,10 +820,11 @@ private fun SettingsPageList(
                         enter = expandVertically() + fadeIn(),
                         exit = shrinkVertically() + fadeOut(),
                     ) {
-                        Box(
+                        val oneUi = LocalOneUiDesign.current
+                        Column(
                             Modifier
                                 .padding(horizontal = 16.dp)
-                                .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                                .padding(bottom = if (oneUi || index == group.items.lastIndex) 0.dp else 4.dp),
                         ) {
                             SettingsItemRow(
                                 item =
@@ -857,6 +871,16 @@ private fun SettingsPageList(
                                     }
                                 },
                             )
+                            if (oneUi && index < group.items.lastIndex && item.control != SettingsControl.MAIN_SWITCH) {
+                                HorizontalDivider(
+                                    modifier =
+                                        Modifier
+                                            .background(MaterialTheme.colorScheme.settingsRowContainerColor())
+                                            .padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                                    thickness = OneUiTokens.DividerThickness,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -1032,17 +1056,24 @@ private fun SettingsRootGroup(
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
     onPageSelected: (SettingsPageId) -> Unit,
 ) {
+    val oneUi = LocalOneUiDesign.current
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = group.title,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (oneUi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
+            modifier =
+                Modifier.padding(
+                    start = if (oneUi) 20.dp else 16.dp,
+                    end = if (oneUi) 20.dp else 32.dp,
+                    top = if (oneUi) 12.dp else 8.dp,
+                    bottom = if (oneUi) 8.dp else 12.dp,
+                ),
         )
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (oneUi) 0.dp else 4.dp),
         ) {
             group.pages.forEachIndexed { index, pageId ->
                 registry[pageId]?.let { page ->
@@ -1055,6 +1086,16 @@ private fun SettingsRootGroup(
                         last = index == group.pages.lastIndex,
                         onClick = { onPageSelected(pageId) },
                     )
+                    if (oneUi && index < group.pages.lastIndex) {
+                        HorizontalDivider(
+                            modifier =
+                                Modifier
+                                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                            thickness = OneUiTokens.DividerThickness,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
                 }
             }
         }
@@ -1081,6 +1122,7 @@ internal fun SettingsNavigationRow(
     },
     focusModifier: @Composable (Shape) -> Modifier = { Modifier },
 ) {
+    val oneUi = LocalOneUiDesign.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(first, last, pressed)
@@ -1093,13 +1135,13 @@ internal fun SettingsNavigationRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 72.dp)
+                .heightIn(min = if (oneUi) 60.dp else 72.dp)
                 .then(focusModifier(shape))
                 .clip(shape)
                 .background(rowColor)
                 .focusOutline(shape)
                 .clickable(interactionSource = interactionSource, indication = ripple(enableFocusIndication = false), onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = if (oneUi) 20.dp else 16.dp, vertical = if (oneUi) 14.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val resolvedIconTint = iconTint ?: MaterialTheme.colorScheme.onSurfaceVariant
@@ -1145,16 +1187,22 @@ internal fun SettingsItemGroup(
     horizontalPadding: Dp = 16.dp,
     showHeading: Boolean = true,
 ) {
+    val oneUi = LocalOneUiDesign.current
     Column(modifier = Modifier.fillMaxWidth().alpha(if (group.enabled) 1f else 0.6f)) {
         if (showHeading && group.title.isNotBlank()) {
             Column(
-                modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding * 2, bottom = 12.dp),
+                modifier =
+                    Modifier.padding(
+                        start = if (oneUi) horizontalPadding + 4.dp else horizontalPadding,
+                        end = horizontalPadding * 2,
+                        bottom = if (oneUi) 8.dp else 12.dp,
+                    ),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = group.title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (oneUi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -1169,7 +1217,7 @@ internal fun SettingsItemGroup(
         }
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (oneUi) 0.dp else 4.dp),
         ) {
             group.items.forEachIndexed { index, item ->
                 SettingsItemRow(
@@ -1180,6 +1228,16 @@ internal fun SettingsItemGroup(
                     onSettingValueChanged = onSettingValueChanged,
                     onClick = { onItemClick(item) },
                 )
+                if (oneUi && index < group.items.lastIndex && item.control != SettingsControl.MAIN_SWITCH) {
+                    HorizontalDivider(
+                        modifier =
+                            Modifier
+                                .background(MaterialTheme.colorScheme.settingsRowContainerColor())
+                                .padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                        thickness = OneUiTokens.DividerThickness,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
             }
         }
         group.footer?.let { footer ->
@@ -1215,10 +1273,17 @@ private fun SettingsItemRow(
         )
         return
     }
+    val oneUi = LocalOneUiDesign.current
     if (item.control == SettingsControl.CUSTOM) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
+            shape =
+                connectedShape(
+                    first,
+                    last,
+                    outer = if (oneUi) OneUiTokens.CardCornerRadius else 20.dp,
+                    inner = if (oneUi) 0.dp else 5.dp,
+                ),
             color = MaterialTheme.colorScheme.settingsRowContainerColor(),
         ) {
             Box(Modifier.alpha(if (item.enabled) 1f else 0.38f)) {
@@ -1263,7 +1328,7 @@ private fun SettingsItemRow(
                 Modifier
                     .bringIntoViewRequester(bringIntoViewRequester)
                     .fillMaxWidth()
-                    .heightIn(min = 72.dp)
+                    .heightIn(min = if (oneUi) 60.dp else 72.dp)
                     .clip(shape)
                     .background(background)
                     .focusOutline(shape)
@@ -1294,7 +1359,7 @@ private fun SettingsItemRow(
                                     },
                             )
                         },
-                    ).padding(horizontal = 16.dp, vertical = 16.dp),
+                    ).padding(horizontal = if (oneUi) 20.dp else 16.dp, vertical = if (oneUi) 14.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1416,13 +1481,20 @@ private fun NavigationPaneItem(
         if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         label = "settingsNavigationItem",
     )
+    val oneUi = LocalOneUiDesign.current
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
-                .clip(connectedShape(first, last, outer = 20.dp, inner = 5.dp))
-                .background(background)
+                .clip(
+                    connectedShape(
+                        first,
+                        last,
+                        outer = if (oneUi) OneUiTokens.CardCornerRadius else 20.dp,
+                        inner = if (oneUi) 0.dp else 5.dp,
+                    ),
+                ).background(background)
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
