@@ -75,6 +75,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -172,11 +173,18 @@ fun FullscreenPlayerContent(
         modifier = Modifier.fillMaxSize(),
     ) {
         if (currentSong?.displayThumbnail != null) {
+            val blurRadiusPx =
+                with(LocalDensity.current) {
+                    Settings.shared.playerBackgroundBlurRadius
+                        .coerceIn(0f, 150f)
+                        .dp
+                        .toPx()
+                }
             if (!supportsNativeBlur()) {
                 BlurredArtworkBackground(
                     url = currentSong.displayThumbnail,
                     modifier = Modifier.fillMaxSize().alpha(0.35f),
-                    blurRadiusPx = 120f,
+                    blurRadiusPx = blurRadiusPx,
                     crossfade = true,
                 )
             } else {
@@ -187,7 +195,7 @@ fun FullscreenPlayerContent(
                         Modifier
                             .fillMaxSize()
                             .alpha(0.35f)
-                            .nativeBlurCompat(120f, enabled = true),
+                            .nativeBlurCompat(blurRadiusPx, enabled = true),
                     contentScale = ContentScale.Crop,
                 )
             }

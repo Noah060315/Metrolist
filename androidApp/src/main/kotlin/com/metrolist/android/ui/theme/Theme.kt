@@ -26,12 +26,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
-import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.utils.isAndroidTv
@@ -49,6 +47,9 @@ import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.rememberDynamicColorScheme
 import com.metrolist.shared.ui.theme.shouldUseSystemDynamicColors
 import com.metrolist.shared.ui.theme.themeColorScheme
+import com.metrolist.shared.ui.utils.ApplyActivityWindowBlur
+import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
+import com.metrolist.shared.ui.utils.rememberCrossWindowBlurSupported
 import timber.log.Timber
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -80,13 +81,24 @@ fun MetrolistTheme(
 
     val motionScheme = remember { MotionScheme.expressive() }
     val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
-    val background = colorScheme.surface.toArgb()
-    DisposableEffect(context, background) {
-        context.findActivity()?.window?.setBackgroundDrawable(background.toDrawable())
-        onDispose { }
-    }
+    val crossWindowBlurSupported = rememberCrossWindowBlurSupported()
+    val nativeWindowBlurEnabled = !isTv && Settings.shared.nativeWindowBlurEnabled
+    val nativeWindowBlurRadius = Settings.shared.nativeWindowBlurRadius
+    val nativeWindowBlurActive =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            nativeWindowBlurEnabled &&
+            crossWindowBlurSupported &&
+            nativeWindowBlurRadius >= 1f
+    ApplyActivityWindowBlur(
+        enabled = nativeWindowBlurEnabled,
+        radiusDp = nativeWindowBlurRadius,
+        fallbackBackgroundColor = colorScheme.surface,
+    )
 
-    CompositionLocalProvider(LocalPlayerDarkThemeColorScheme provides playerDarkColorScheme) {
+    CompositionLocalProvider(
+        LocalPlayerDarkThemeColorScheme provides playerDarkColorScheme,
+        LocalNativeWindowBlurActive provides nativeWindowBlurActive,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
             typography = getAppTypography(),

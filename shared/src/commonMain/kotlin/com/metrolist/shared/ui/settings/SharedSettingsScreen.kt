@@ -126,6 +126,7 @@ import com.metrolist.shared.ui.navigation.rememberHingeSplitState
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.utils.DragScrollableColumn
+import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import com.metrolist.shared.ui.utils.desktopArrowScroll
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import com.metrolist.shared.utils.isPullToRefreshSupported
@@ -249,13 +250,17 @@ internal fun SharedSettingsRegistryScreen(
         // Guessing the layout before the first measure would compose a page and discard it along with any work it started.
         if (!host.singlePane && containerWidth == 0) return@Box
         val previousPageId = pageStack.dropLast(1).lastOrNull()?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
+        val surfaceContainerColor =
+            MaterialTheme.colorScheme.surface.let {
+                if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+            }
         if (expanded) {
             val detailPageId = selectedPageId ?: registry.pages.firstOrNull { !it.custom }?.id
             AdaptivePanes(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface)
+                        .background(surfaceContainerColor)
                         .windowInsetsPadding(WindowInsets.safeDrawing),
                 spacing = 0.dp,
                 firstPane = {
@@ -404,9 +409,13 @@ private fun CompactSettingsHome(
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val surfaceContainerColor =
+        MaterialTheme.colorScheme.surface.let {
+            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+        }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = surfaceContainerColor,
         topBar = {
             CollapsingTopAppBar(
                 title = host.title ?: stringResource(Res.string.settings).takeUnless { host.platform == SettingsPlatform.DESKTOP },
@@ -434,7 +443,7 @@ private fun CompactSettingsHome(
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = surfaceContainerColor,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 scrollBehavior = scrollBehavior,
@@ -494,9 +503,13 @@ private fun CompactSettingsDetail(
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val surfaceContainerColor =
+        MaterialTheme.colorScheme.surface.let {
+            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+        }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = surfaceContainerColor,
         topBar = {
             CollapsingTopAppBar(
                 title = page.title,
@@ -519,7 +532,7 @@ private fun CompactSettingsDetail(
                 },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = surfaceContainerColor,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     ),
                 scrollBehavior = scrollBehavior,

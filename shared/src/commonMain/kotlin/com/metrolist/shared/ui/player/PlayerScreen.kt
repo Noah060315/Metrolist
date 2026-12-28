@@ -1284,7 +1284,13 @@ fun PlayerScreen(
     }
 
     val windowWidth = with(LocalDensity.current) { windowSize.width.toDp() }
-    val playerBackgroundBlurRadiusPx = with(LocalDensity.current) { 150.dp.toPx() }
+    val playerBackgroundBlurRadiusPx =
+        with(LocalDensity.current) {
+            Settings.shared.playerBackgroundBlurRadius
+                .coerceIn(0f, 150f)
+                .dp
+                .toPx()
+        }
 
     val artworkSwipeEnabled =
         shouldEnableArtworkSwipe(

@@ -60,6 +60,7 @@ import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
 import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.ui.theme.currentAppearanceLocals
+import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import com.metrolist.shared.ui.utils.mouseWheelScroll
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -146,6 +147,19 @@ fun ModalBottomSheet(
     val sheetLabel = stringResource(Res.string.bottom_sheet_pane_title)
     val expandLabel = stringResource(Res.string.expand)
     val visible = requestedVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden
+    val nativeBlurActive = LocalNativeWindowBlurActive.current
+    val effectiveScrimColor =
+        if (nativeBlurActive) {
+            scrimColor.copy(alpha = scrimColor.alpha * 0.5f)
+        } else {
+            scrimColor
+        }
+    val effectiveContainerColor =
+        if (nativeBlurActive) {
+            containerColor.copy(alpha = (containerColor.alpha * 0.88f).coerceIn(0f, 1f))
+        } else {
+            containerColor
+        }
     val scrimAlpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
     val containers = LocalNavigationContainerState.current
     remember { containers?.takePopupSource() }
@@ -155,7 +169,7 @@ fun ModalBottomSheet(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(scrimColor.copy(alpha = scrimColor.alpha * scrimAlpha))
+                        .background(effectiveScrimColor.copy(alpha = effectiveScrimColor.alpha * scrimAlpha))
                         .semantics { contentDescription = dismissLabel }
                         .then(
                             if (properties.shouldDismissOnClickOutside) {
@@ -218,7 +232,7 @@ fun ModalBottomSheet(
                                         }
                                     },
                             shape = shape,
-                            color = containerColor,
+                            color = effectiveContainerColor,
                             contentColor = contentColor,
                             tonalElevation = tonalElevation,
                         ) {

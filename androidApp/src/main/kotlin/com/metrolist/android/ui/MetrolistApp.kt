@@ -376,6 +376,7 @@ import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
+import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import com.metrolist.shared.ui.utils.derivedInset
 import com.metrolist.shared.utils.BlockScreenshots
 import com.metrolist.shared.utils.WHITESPACE_REGEX
@@ -490,7 +491,13 @@ fun MetrolistApp(
         themeColorFromArtwork = artworkSeedColor != null,
         pureBlack = pureBlack,
     ) {
-        val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+        val baseAppBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+        val appBackground =
+            if (LocalNativeWindowBlurActive.current) {
+                baseAppBackground.copy(alpha = 0.72f)
+            } else {
+                baseAppBackground
+            }
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
@@ -1486,7 +1493,7 @@ fun MetrolistApp(
                                 adaptiveLayout = adaptiveLayout,
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
-                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                containerColor = appBackground,
                                 onSearchLongClick = { navigator.openRecognition() },
                                 floatingNavigation = useFloatingNavBar,
                                 onFloatingNavigationOccupiedHeightChanged = {

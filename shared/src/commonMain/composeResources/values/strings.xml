@@ -6330,4 +6330,11 @@
     <string name="audio_decoder_ffmpeg_only">FFmpeg decoders only</string>
     <string name="audio_decoder_both">Both (Device and FFmpeg)</string>
     <string name="settings_system_equalizer_description">Open Samsung SoundAlive or the system equalizer</string>
+    <string name="player_background_blur_radius">Background blur intensity</string>
+    <string name="player_background_blur_radius_description">Adjust the Android native blur radius for blurred artwork backgrounds</string>
+    <string name="native_window_blur">Native window blur</string>
+    <string name="native_window_blur_description">Use Android 12+ hardware window blur behind the app, sheets, and dialogs</string>
+    <string name="native_window_blur_radius">Window blur intensity</string>
+    <string name="native_window_blur_radius_description">Adjust the Android native blur radius behind windows, sheets, and dialogs</string>
+    <string name="blur_radius_dp_value">%1$d dp</string>
 </resources>

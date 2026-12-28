@@ -180,6 +180,25 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     description = stringResource(Res.string.settings_fonts_overview),
                 )
             }
+            if (host.platform == SettingsPlatform.ANDROID) {
+                switch(
+                    id = "nativeWindowBlur",
+                    title = stringResource(Res.string.native_window_blur),
+                    description = stringResource(Res.string.native_window_blur_description),
+                    checked = settings.nativeWindowBlurEnabled,
+                ) { settings.nativeWindowBlurEnabled = it }
+                inlineSlider(
+                    id = "nativeWindowBlurRadius",
+                    title = stringResource(Res.string.native_window_blur_radius),
+                    description = stringResource(Res.string.native_window_blur_radius_description),
+                    valueLabel = stringResource(Res.string.blur_radius_dp_value, settings.nativeWindowBlurRadius.roundToInt()),
+                    value = settings.nativeWindowBlurRadius.coerceIn(0f, 80f),
+                    defaultValue = settings.defaultValue(settings::nativeWindowBlurRadius),
+                    range = 0f..80f,
+                    steps = 15,
+                    enabled = settings.nativeWindowBlurEnabled,
+                ) { settings.nativeWindowBlurRadius = it.roundToInt().toFloat() }
+            }
         }
         group("listAppearance", stringResource(Res.string.appearance_misc)) {
             switch(
@@ -790,6 +809,17 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     choices = playerBackgroundChoices,
                     selectedChoiceId = selectedBackground.name,
                 ) { settings.playerBackgroundStyle = PlayerBackgroundStyle.valueOf(it) }
+                inlineSlider(
+                    id = "playerBackgroundBlurRadius",
+                    title = stringResource(Res.string.player_background_blur_radius),
+                    description = stringResource(Res.string.player_background_blur_radius_description),
+                    valueLabel = stringResource(Res.string.blur_radius_dp_value, settings.playerBackgroundBlurRadius.roundToInt()),
+                    value = settings.playerBackgroundBlurRadius.coerceIn(0f, 150f),
+                    defaultValue = settings.defaultValue(settings::playerBackgroundBlurRadius),
+                    range = 0f..150f,
+                    steps = 29,
+                    enabled = selectedBackground == PlayerBackgroundStyle.BLURRED_ARTWORK,
+                ) { settings.playerBackgroundBlurRadius = it.roundToInt().toFloat() }
             }
             group("progress", stringResource(Res.string.progress_bar)) {
                 choice(
