@@ -13,17 +13,17 @@ val LocalOneUiDesign = compositionLocalOf { false }
 object OneUiTokens {
     val LightCanvas = Color(0xFFF6F6F8)
     val LightCard = Color(0xFFFCFCFC)
-    val LightElevated = Color(0xFFF2F2F5)
-    val LightPressed = Color(0xFFEAEAEF)
+    val LightElevated = Color(0xFFEFEFF2)
+    val LightPressed = Color(0xFFE4E4E7)
     val LightDivider = Color(0xFFE6E6E6)
     val LightTextPrimary = Color(0xFF010102)
     val LightTextSecondary = Color(0xFF636366)
-    val AccentLight = Color(0xFF0381FE)
+    val AccentLight = Color(0xFF387AFF)
 
     val DarkCanvas = Color(0xFF010102)
     val DarkCard = Color(0xFF17171A)
     val DarkElevated = Color(0xFF222226)
-    val DarkPressed = Color(0xFF2D2D30)
+    val DarkPressed = Color(0xFF2D2D31)
     val DarkDivider = Color(0xFF2E2E32)
     val DarkTextPrimary = Color(0xFFFAFAFA)
     val DarkTextSecondary = Color(0xFF99999D)
@@ -37,6 +37,8 @@ object OneUiTokens {
     val DialogCornerRadius = 26.dp
     val DividerThickness = 0.5.dp
     val DividerHorizontalInset = 20.dp
+    val ExpandedTopBarHeight = 200.dp
+    val CollapsedTopBarHeight = 56.dp
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -89,7 +91,7 @@ fun ColorScheme.toOneUiColorScheme(
         surfaceContainerLowest = card,
         surfaceContainerLow = card,
         surfaceContainer = card,
-        surfaceContainerHigh = card,
+        surfaceContainerHigh = elevated,
         surfaceContainerHighest = pressed,
         surfaceVariant = elevated,
         onSurface = textPrimary,

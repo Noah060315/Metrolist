@@ -255,7 +255,7 @@ internal fun SharedSettingsRegistryScreen(
         val previousPageId = pageStack.dropLast(1).lastOrNull()?.let { runCatching { SettingsPageId.valueOf(it) }.getOrNull() }
         val surfaceContainerColor =
             MaterialTheme.colorScheme.surface.let {
-                if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+                if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.86f) else it
             }
         if (expanded) {
             val detailPageId = selectedPageId ?: registry.pages.firstOrNull { !it.custom }?.id
@@ -414,7 +414,7 @@ private fun CompactSettingsHome(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val surfaceContainerColor =
         MaterialTheme.colorScheme.surface.let {
-            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.86f) else it
         }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -513,7 +513,7 @@ private fun CompactSettingsDetail(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val surfaceContainerColor =
         MaterialTheme.colorScheme.surface.let {
-            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.86f) else it
         }
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),

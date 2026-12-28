@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,7 +39,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -75,11 +79,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -645,13 +652,79 @@ private fun <T> SlimNavigationBarContent(
     isCompact: Boolean,
 ) {
     val oneUi = LocalOneUiDesign.current
-    Column {
-        if (oneUi) {
-            HorizontalDivider(
-                thickness = OneUiTokens.DividerThickness,
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
+    if (oneUi) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = OneUiTokens.CardCornerRadius, topEnd = OneUiTokens.CardCornerRadius),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant),
+            tonalElevation = 0.dp,
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets)
+                        .height(64.dp)
+                        .selectableGroup()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEach { item ->
+                    val selected = item.key == selectedKey
+                    val tint =
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(itemModifier(item.key))
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                ).selectable(
+                                    selected = selected,
+                                    role = Role.Tab,
+                                    onClick = { onSelect(item.key) },
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (selected) item.selectedIcon else item.icon,
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = tint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
         }
+        return
+    }
+    Column {
         ShortNavigationBar(
             modifier =
                 Modifier
@@ -667,16 +740,6 @@ private fun <T> SlimNavigationBarContent(
                     ShortNavigationBarArrangement.Centered
                 },
         ) {
-            val itemColors =
-                if (oneUi) {
-                    ShortNavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedIndicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    ShortNavigationBarItemDefaults.colors()
-                }
             items.forEach { item ->
                 val selected = item.key == selectedKey
                 ShortNavigationBarItem(
@@ -689,7 +752,7 @@ private fun <T> SlimNavigationBarContent(
                         )
                     },
                     label = null,
-                    colors = itemColors,
+                    colors = ShortNavigationBarItemDefaults.colors(),
                     iconPosition =
                         if (isCompact) {
                             NavigationItemIconPosition.Top

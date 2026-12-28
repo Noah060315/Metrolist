@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +48,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 
 data class PlayerMenuAction(
@@ -66,6 +70,69 @@ fun PlayerMenuActionGroup(
     modifier: Modifier = Modifier,
 ) {
     if (actions.isEmpty()) return
+
+    if (LocalOneUiDesign.current) {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(OneUiTokens.CardCornerRadius),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 0.dp,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
+                actions.forEachIndexed { index, action ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .alpha(if (action.enabled) 1f else 0.6f)
+                                .then(
+                                    action.selected?.let {
+                                        Modifier.semantics {
+                                            role = Role.Switch
+                                            toggleableState = ToggleableState(it)
+                                        }
+                                    } ?: Modifier,
+                                ).playerMenuActionClickable(action, RoundedCornerShape(0.dp))
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PlayerMenuActionIcon(action, Modifier.size(24.dp))
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = action.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            action.description?.let { description ->
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = description,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        action.selected?.let { selected ->
+                            Spacer(Modifier.width(16.dp))
+                            ExpressiveSwitch(checked = selected, onCheckedChange = null, enabled = action.enabled)
+                        }
+                    }
+                    if (index < actions.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                            thickness = OneUiTokens.DividerThickness,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -148,19 +215,20 @@ fun PlayerMenuPrimaryActions(
 ) {
     if (actions.isEmpty()) return
 
+    val oneUi = LocalOneUiDesign.current
     val appColorScheme = LocalPlayerAppColorScheme.current ?: MaterialTheme.colorScheme
 
     // Intrinsic height keeps every tile as tall as the one whose label wraps.
     Row(
         modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (oneUi) 8.dp else 2.dp),
     ) {
         actions.forEachIndexed { index, action ->
-            val shape = connectedRowShape(index, actions.size)
+            val shape = if (oneUi) RoundedCornerShape(20.dp) else connectedRowShape(index, actions.size)
             Surface(
                 shape = shape,
-                color = appColorScheme.secondaryContainer,
-                contentColor = appColorScheme.onSecondaryContainer,
+                color = if (oneUi) appColorScheme.surfaceContainerHigh else appColorScheme.secondaryContainer,
+                contentColor = if (oneUi) appColorScheme.onSurface else appColorScheme.onSecondaryContainer,
                 modifier =
                     Modifier
                         .weight(1f)
@@ -173,7 +241,16 @@ fun PlayerMenuPrimaryActions(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    PlayerMenuActionIcon(action, Modifier.size(26.dp))
+                    if (oneUi && !action.isLoading) {
+                        Icon(
+                            action.icon,
+                            contentDescription = null,
+                            tint = appColorScheme.primary,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    } else {
+                        PlayerMenuActionIcon(action, Modifier.size(26.dp))
+                    }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = action.title,
@@ -233,6 +310,47 @@ private fun PlayerMenuActionPairRow(
     labelStyle: TextStyle,
     gap: Dp,
 ) {
+    if (LocalOneUiDesign.current) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(OneUiTokens.CardCornerRadius),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 0.dp,
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                actions.forEachIndexed { index, action ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .heightIn(min = 56.dp)
+                                .alpha(if (action.enabled) 1f else 0.6f)
+                                .playerMenuActionClickable(action, RoundedCornerShape(0.dp))
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PlayerMenuActionIcon(action, Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = action.title,
+                            style = labelStyle,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (index < actions.lastIndex) {
+                        VerticalDivider(
+                            modifier = Modifier.fillMaxHeight().padding(vertical = 10.dp),
+                            thickness = OneUiTokens.DividerThickness,
+                            color = MaterialTheme.colorScheme.outlineVariant,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(gap),

@@ -7,6 +7,7 @@
 
 package com.metrolist.shared.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,6 +94,8 @@ import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.playback.LocalPlaybackController
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.SearchViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -297,21 +300,44 @@ fun SearchBar(
         }
     }
 
+    val oneUi = LocalOneUiDesign.current
     BoxWithConstraints(
         modifier =
             modifier
-                .padding(horizontal = 16.dp, vertical = if (isTv) 12.dp else 2.dp),
+                .padding(
+                    horizontal = 16.dp,
+                    vertical =
+                        if (isTv) {
+                            12.dp
+                        } else if (oneUi) {
+                            8.dp
+                        } else {
+                            2.dp
+                        },
+                ),
         contentAlignment = Alignment.Center,
     ) {
         val isWide = maxWidth > 480.dp
 
         if (!isWide && !isTv) {
+            val containerColor =
+                if (oneUi) {
+                    MaterialTheme.colorScheme.surfaceContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                }
             val searchBarColors =
                 SearchBarDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = containerColor,
                 )
             Surface(
-                shape = SearchBarDefaults.inputFieldShape,
+                shape = if (oneUi) CircleShape else SearchBarDefaults.inputFieldShape,
+                border =
+                    if (oneUi) {
+                        BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant)
+                    } else {
+                        null
+                    },
                 content = {
                     SearchBarDefaults.InputField(
                         textFieldState = textFieldState,
