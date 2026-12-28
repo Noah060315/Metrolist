@@ -38,8 +38,11 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.FocusOutlineProvider
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
 import com.metrolist.shared.ui.theme.DefaultThemeColor
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
 import com.metrolist.shared.ui.theme.LocalPlayerDarkThemeColorScheme
 import com.metrolist.shared.ui.theme.MetrolistShapes
+import com.metrolist.shared.ui.theme.OneUiShapes
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.theme.ThemeColorExtractor
 import com.metrolist.shared.ui.theme.animateColorScheme
 import com.metrolist.shared.ui.theme.orIfIllegible
@@ -47,6 +50,7 @@ import com.metrolist.shared.ui.theme.pureBlack
 import com.metrolist.shared.ui.theme.rememberDynamicColorScheme
 import com.metrolist.shared.ui.theme.shouldUseSystemDynamicColors
 import com.metrolist.shared.ui.theme.themeColorScheme
+import com.metrolist.shared.ui.theme.toOneUiColorScheme
 import com.metrolist.shared.ui.utils.ApplyActivityWindowBlur
 import com.metrolist.shared.ui.utils.LocalNativeWindowBlurActive
 import com.metrolist.shared.ui.utils.rememberCrossWindowBlurSupported
@@ -65,14 +69,23 @@ fun MetrolistTheme(
     val context = LocalContext.current
     SystemBarIconContrast(darkTheme)
     val isTv = remember(context) { context.isAndroidTv() }
+    val useOneUi = !isTv
+    val effectiveThemeColor =
+        if (useOneUi && !dynamicColor && !themeColorFromArtwork && themeColor == DefaultThemeColor) {
+            if (darkTheme) OneUiTokens.AccentDark else OneUiTokens.AccentLight
+        } else {
+            themeColor
+        }
 
-    val baseColorScheme = rememberAppColorScheme(darkTheme, themeColor, themeColorFromArtwork, dynamicColor)
+    val baseColorScheme = rememberAppColorScheme(darkTheme, effectiveThemeColor, themeColorFromArtwork, dynamicColor)
     val playerDarkColorScheme =
-        if (darkTheme) baseColorScheme else rememberAppColorScheme(true, themeColor, themeColorFromArtwork, dynamicColor)
+        if (darkTheme) baseColorScheme else rememberAppColorScheme(true, effectiveThemeColor, themeColorFromArtwork, dynamicColor)
 
     val colorScheme =
-        remember(baseColorScheme, pureBlack, darkTheme) {
-            if (darkTheme && pureBlack) {
+        remember(baseColorScheme, pureBlack, darkTheme, useOneUi) {
+            if (useOneUi) {
+                baseColorScheme.toOneUiColorScheme(darkTheme = darkTheme, pureBlack = pureBlack)
+            } else if (darkTheme && pureBlack) {
                 baseColorScheme.pureBlack()
             } else {
                 baseColorScheme
@@ -98,11 +111,12 @@ fun MetrolistTheme(
     CompositionLocalProvider(
         LocalPlayerDarkThemeColorScheme provides playerDarkColorScheme,
         LocalNativeWindowBlurActive provides nativeWindowBlurActive,
+        LocalOneUiDesign provides useOneUi,
     ) {
         MaterialExpressiveTheme(
             colorScheme = animatedColorScheme,
-            typography = getAppTypography(),
-            shapes = MetrolistShapes,
+            typography = getAppTypography(oneUi = useOneUi),
+            shapes = if (useOneUi) OneUiShapes else MetrolistShapes,
             motionScheme = motionScheme,
         ) {
             CompositionLocalProvider(LocalIsTv provides isTv) {

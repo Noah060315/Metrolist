@@ -43,6 +43,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerImmersiveMode
+import com.metrolist.shared.ui.components.DefaultSheetDragHandle
 import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.ModalSheetState
 import com.metrolist.shared.ui.components.SheetHeader
@@ -82,7 +83,7 @@ fun AdaptiveModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: ModalSheetState = rememberModalSheetState(SheetValue.Hidden),
     sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
-    dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    dragHandle: @Composable (() -> Unit)? = { DefaultSheetDragHandle() },
     gesturesEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {

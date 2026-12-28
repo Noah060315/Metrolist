@@ -165,6 +165,8 @@ import com.metrolist.shared.ui.haptics.MetrolistHaptics
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.supportsNativeBlur
@@ -698,11 +700,14 @@ internal fun MiniPlayerCard(
             classicMiniPlayerHeight()
         }
 
+    val oneUi = LocalOneUiDesign.current && !useDesktopLayout
     val cornerRadius =
         if (useDesktopLayout) {
             0.dp
         } else if (isModern) {
             miniPlayerHeight / 2
+        } else if (oneUi) {
+            OneUiTokens.CardCornerRadius
         } else {
             16.dp
         }
@@ -755,10 +760,12 @@ internal fun MiniPlayerCard(
                         }
                 },
         cornerRadius = cornerRadius,
-        elevation = 8.dp,
+        elevation = if (oneUi) 3.dp else 8.dp,
         color = backgroundColor,
         border =
-            if (isModern) {
+            if (oneUi) {
+                BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant)
+            } else if (isModern) {
                 BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
             } else {
                 null

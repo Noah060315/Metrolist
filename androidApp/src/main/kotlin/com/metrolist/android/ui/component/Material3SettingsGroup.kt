@@ -35,6 +35,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -61,6 +62,8 @@ import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.settings.settingsRowContainerColor
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
 import timber.log.Timber
@@ -71,6 +74,7 @@ fun Material3SettingsGroup(
     items: List<Material3SettingsItem>,
     horizontalPadding: Dp = 16.dp,
 ) {
+    val oneUi = LocalOneUiDesign.current
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -78,14 +82,14 @@ fun Material3SettingsGroup(
             Text(
                 text = it,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.primary,
+                color = if (oneUi) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Start,
                 modifier =
                     Modifier.padding(
-                        bottom = 12.dp,
-                        top = 8.dp,
-                        start = 16.dp,
-                        end = 32.dp,
+                        bottom = if (oneUi) 8.dp else 12.dp,
+                        top = if (oneUi) 12.dp else 8.dp,
+                        start = if (oneUi) 20.dp else 16.dp,
+                        end = if (oneUi) 20.dp else 32.dp,
                     ),
             )
         }
@@ -100,7 +104,7 @@ fun Material3SettingsGroup(
             if (currentItems.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (oneUi) 0.dp else 4.dp),
                 ) {
                     currentItems.forEachIndexed { index, item ->
                         AnimatedVisibility(
@@ -108,12 +112,25 @@ fun Material3SettingsGroup(
                             enter = fadeIn(tween(300)) + expandVertically(tween(300)),
                             exit = fadeOut(tween(300)) + shrinkVertically(tween(300)),
                         ) {
-                            Material3SettingsItemRow(
-                                item = item,
-                                isFirst = index == 0,
-                                isLast = index == currentItems.lastIndex,
-                                horizontalPadding = horizontalPadding,
-                            )
+                            Column(Modifier.fillMaxWidth()) {
+                                Material3SettingsItemRow(
+                                    item = item,
+                                    isFirst = index == 0,
+                                    isLast = index == currentItems.lastIndex,
+                                    horizontalPadding = horizontalPadding,
+                                )
+                                if (oneUi && index < currentItems.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier =
+                                            Modifier
+                                                .padding(horizontal = horizontalPadding)
+                                                .background(MaterialTheme.colorScheme.settingsRowContainerColor())
+                                                .padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                                        thickness = OneUiTokens.DividerThickness,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

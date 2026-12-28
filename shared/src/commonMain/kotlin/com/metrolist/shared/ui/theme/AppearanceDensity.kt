@@ -18,6 +18,7 @@ internal fun currentAppearanceLocals(): Array<ProvidedValue<*>> =
         LocalDensity provides LocalDensity.current,
         LocalViewConfiguration provides LocalViewConfiguration.current,
         LocalNativeWindowBlurActive provides LocalNativeWindowBlurActive.current,
+        LocalOneUiDesign provides LocalOneUiDesign.current,
     )
 
 fun appearanceDensity(
