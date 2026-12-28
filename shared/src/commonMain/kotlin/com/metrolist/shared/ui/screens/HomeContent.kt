@@ -8,6 +8,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +40,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.carousel.CarouselDefaults
@@ -119,6 +122,9 @@ import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.ContentMaxWidth
 import com.metrolist.shared.ui.navigation.prefersHorizontalShelves
 import com.metrolist.shared.ui.navigation.widthBreakpoint
+import com.metrolist.shared.ui.settings.connectedShape
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.tv.tvCarouselItem
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
@@ -502,6 +508,7 @@ fun LazyListScope.renderHomeShelves(
                 key = { _, item -> "${shelf.key}_${canonicalHomeItemId(item)}" },
                 contentType = { _, _ -> HomeShelfStyle.SONG_LIST },
             ) { index, item ->
+                val oneUi = LocalOneUiDesign.current && !isWide
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -509,26 +516,65 @@ fun LazyListScope.renderHomeShelves(
                             fadeInSpec = itemFadeInSpec ?: MaterialTheme.motionScheme.defaultEffectsSpec(),
                             placementSpec = itemPlacementSpec ?: MaterialTheme.motionScheme.defaultSpatialSpec(),
                             fadeOutSpec = itemFadeOutSpec ?: MaterialTheme.motionScheme.fastEffectsSpec(),
-                        ).padding(bottom = if (index == shelf.items.lastIndex) 16.dp else 0.dp),
+                        ).padding(bottom = if (index == shelf.items.lastIndex) (if (oneUi) 12.dp else 16.dp) else 0.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
-                    Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp)) {
-                        HomeListItem(
-                            item,
-                            onItemClick,
-                            onItemLongClick,
-                            onArtistClick,
-                            currentSongId,
-                            isPlaying,
-                            isItemEnabled,
-                            isWide,
-                        )
+                    if (oneUi) {
+                        val rowShape =
+                            connectedShape(
+                                first = index == 0,
+                                last = index == shelf.items.lastIndex,
+                                outer = OneUiTokens.CardCornerRadius,
+                                inner = 0.dp,
+                            )
+                        Column(
+                            Modifier
+                                .widthIn(max = ContentMaxWidth)
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp)
+                                .clip(rowShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer),
+                        ) {
+                            Box(Modifier.padding(horizontal = 8.dp)) {
+                                HomeListItem(
+                                    item,
+                                    onItemClick,
+                                    onItemLongClick,
+                                    onArtistClick,
+                                    currentSongId,
+                                    isPlaying,
+                                    isItemEnabled,
+                                    isWide,
+                                )
+                            }
+                            if (index < shelf.items.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                                    thickness = OneUiTokens.DividerThickness,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth().padding(horizontal = if (isWide) 24.dp else 16.dp)) {
+                            HomeListItem(
+                                item,
+                                onItemClick,
+                                onItemLongClick,
+                                onArtistClick,
+                                currentSongId,
+                                isPlaying,
+                                isItemEnabled,
+                                isWide,
+                            )
+                        }
                     }
                 }
             }
             return@forEach
         }
         item(key = shelf.key, contentType = shelf.style) {
+            val oneUi = LocalOneUiDesign.current && !isWide
             Box(
                 modifier =
                     Modifier
@@ -537,7 +583,16 @@ fun LazyListScope.renderHomeShelves(
                             placementSpec = itemPlacementSpec ?: MaterialTheme.motionScheme.defaultSpatialSpec(),
                             fadeOutSpec = itemFadeOutSpec ?: MaterialTheme.motionScheme.fastEffectsSpec(),
                         ).fillMaxWidth()
-                        .padding(bottom = if (isWide) 24.dp else 16.dp),
+                        .padding(
+                            bottom =
+                                if (isWide) {
+                                    24.dp
+                                } else if (oneUi) {
+                                    12.dp
+                                } else {
+                                    16.dp
+                                },
+                        ),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 Box(modifier = if (isWide) Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth() else Modifier.fillMaxWidth()) {
@@ -597,100 +652,121 @@ internal fun DefaultHomeShelf(
     contentWidth: Dp? = null,
 ) {
     val isVideoShelf = shelf.style != HomeShelfStyle.SPEED_DIAL && !shelf.compactRows && shelf.items.isVideoShelf()
-    Column(Modifier.fillMaxWidth()) {
-        HomeShelfHeader(
-            shelf,
-            shuffleLabel,
-            if (isVideoShelf) onVideoItemClick else onItemClick,
-            onShuffleSongs,
-            onLibraryClick,
-            onLocalShelfClick,
-            isItemEnabled,
-            isWide,
-            onPlaySongs,
+    val oneUiCard = LocalOneUiDesign.current && !isWide
+    val shelfContent: @Composable () -> Unit = {
+        Column(
+            modifier =
+                if (oneUiCard) {
+                    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+        ) {
+            HomeShelfHeader(
+                shelf,
+                shuffleLabel,
+                if (isVideoShelf) onVideoItemClick else onItemClick,
+                onShuffleSongs,
+                onLibraryClick,
+                onLocalShelfClick,
+                isItemEnabled,
+                isWide,
+                onPlaySongs,
+            )
+
+            if (isVideoShelf) {
+                val state = rememberCarouselState { shelf.items.size }
+                DesktopHorizontalScrollControls(state) {
+                    VideoShelf(
+                        items = shelf.items,
+                        showDurationBadge = true,
+                        onItemClick = onVideoItemClick,
+                        onItemLongClick = onItemLongClick,
+                        isWide = isWide,
+                        currentSongId = currentSongId,
+                        isPlaying = isPlaying,
+                        isItemEnabled = isItemEnabled,
+                        onArtistClick = onArtistClick,
+                        state = state,
+                    )
+                }
+            } else {
+                when (shelf.style) {
+                    HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
+                        HomeCarouselShelf(
+                            shelf,
+                            onItemClick,
+                            onItemLongClick,
+                            onArtistClick,
+                            currentSongId,
+                            isPlaying,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+
+                    HomeShelfStyle.SPEED_DIAL -> {
+                        HomeSpeedDialShelf(
+                            shelf,
+                            onSpeedDialItemClick ?: onItemClick,
+                            onSpeedDialItemLongClick,
+                            onSpeedDialItemSecondaryClick,
+                            onShowSurpriseMenu,
+                            onShowSurpriseSecondaryMenu,
+                            currentSongId,
+                            isPlaying,
+                            isItemEnabled,
+                            isLandscape,
+                            speedDialSurpriseAtEndOfFirstPage,
+                            isWide,
+                            contentWidth,
+                        )
+                    }
+
+                    HomeShelfStyle.SONG_GRID -> {
+                        HomeGridShelf(
+                            shelf,
+                            onItemClick,
+                            onItemLongClick,
+                            onArtistClick,
+                            currentSongId,
+                            isPlaying,
+                            isItemEnabled,
+                            isWide,
+                            contentWidth,
+                        )
+                    }
+
+                    HomeShelfStyle.MOOD_AND_GENRES -> {
+                        HomeMoodsShelf(shelf, onItemClick, isItemEnabled, isWide)
+                    }
+
+                    HomeShelfStyle.SONG_LIST -> {
+                        HomeListShelf(
+                            shelf,
+                            onItemClick,
+                            onItemLongClick,
+                            onArtistClick,
+                            currentSongId,
+                            isPlaying,
+                            isItemEnabled,
+                            isWide,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if (oneUiCard) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            shape = RoundedCornerShape(OneUiTokens.CardCornerRadius),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            content = shelfContent,
         )
-
-        if (isVideoShelf) {
-            val state = rememberCarouselState { shelf.items.size }
-            DesktopHorizontalScrollControls(state) {
-                VideoShelf(
-                    items = shelf.items,
-                    showDurationBadge = true,
-                    onItemClick = onVideoItemClick,
-                    onItemLongClick = onItemLongClick,
-                    isWide = isWide,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    isItemEnabled = isItemEnabled,
-                    onArtistClick = onArtistClick,
-                    state = state,
-                )
-            }
-            return@Column
-        }
-        when (shelf.style) {
-            HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
-                HomeCarouselShelf(
-                    shelf,
-                    onItemClick,
-                    onItemLongClick,
-                    onArtistClick,
-                    currentSongId,
-                    isPlaying,
-                    isItemEnabled,
-                    isWide,
-                )
-            }
-
-            HomeShelfStyle.SPEED_DIAL -> {
-                HomeSpeedDialShelf(
-                    shelf,
-                    onSpeedDialItemClick ?: onItemClick,
-                    onSpeedDialItemLongClick,
-                    onSpeedDialItemSecondaryClick,
-                    onShowSurpriseMenu,
-                    onShowSurpriseSecondaryMenu,
-                    currentSongId,
-                    isPlaying,
-                    isItemEnabled,
-                    isLandscape,
-                    speedDialSurpriseAtEndOfFirstPage,
-                    isWide,
-                    contentWidth,
-                )
-            }
-
-            HomeShelfStyle.SONG_GRID -> {
-                HomeGridShelf(
-                    shelf,
-                    onItemClick,
-                    onItemLongClick,
-                    onArtistClick,
-                    currentSongId,
-                    isPlaying,
-                    isItemEnabled,
-                    isWide,
-                    contentWidth,
-                )
-            }
-
-            HomeShelfStyle.MOOD_AND_GENRES -> {
-                HomeMoodsShelf(shelf, onItemClick, isItemEnabled, isWide)
-            }
-
-            HomeShelfStyle.SONG_LIST -> {
-                HomeListShelf(
-                    shelf,
-                    onItemClick,
-                    onItemLongClick,
-                    onArtistClick,
-                    currentSongId,
-                    isPlaying,
-                    isItemEnabled,
-                    isWide,
-                )
-            }
-        }
+    } else {
+        shelfContent()
     }
 }
 

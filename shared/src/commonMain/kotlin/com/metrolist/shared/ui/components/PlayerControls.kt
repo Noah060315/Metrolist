@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonColors
@@ -122,6 +124,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -377,6 +380,134 @@ fun PlayerPrimaryControls(
     val isNextPressed by nextInteractionSource.collectIsPressedAsState()
     val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
 
+    val isCompact = buttonHeight < 52.dp
+    if (LocalOneUiDesign.current && !LocalIsTv.current) {
+        val sideSize = if (isCompact) 40.dp else 54.dp
+        val centerSize = if (isCompact) 48.dp else 72.dp
+        val sideIconSize = if (isCompact) 22.dp else 28.dp
+        val centerIconSize = if (isCompact) 24.dp else 32.dp
+        val sideBg =
+            if (sideButtonContainerColor == Color.Transparent) {
+                Color.Transparent
+            } else {
+                sideButtonContainerColor.copy(alpha = 0.22f)
+            }
+        val centerScale by animateFloatAsState(
+            targetValue = if (isPlayPausePressed) 0.94f else 1f,
+            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "oneUiPlayPauseScale",
+        )
+        val centerBg =
+            if (usesAdaptiveMonochromePlayerControls()) {
+                playerAccentContainerColor()
+            } else {
+                centerButtonContainerColor
+            }
+        val centerFg =
+            if (usesAdaptiveMonochromePlayerControls()) {
+                playerOnAccentContentColor()
+            } else {
+                centerButtonContentColor
+            }
+        val loadingLabel = stringResource(Res.string.loading)
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 16.dp else 24.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PlayerPrimaryControlButton(
+                onClick = { onSkipPrevious?.invoke() },
+                enabled = onSkipPrevious != null,
+                shapes = ButtonDefaults.shapes(shape = CircleShape),
+                interactionSource = prevInteractionSource,
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = sideBg,
+                        contentColor = sideButtonContentColor,
+                    ),
+                contentPadding = PaddingValues(0.dp),
+                modifier =
+                    Modifier
+                        .size(sideSize)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .tvFocusHighlight(CircleShape, scale = 1f)
+                        .playerControlBlend()
+                        .episodeLongPress(onSkipPrevious != null, forward = false, action = onLongSkipPrevious),
+            ) {
+                Icon(MetrolistIcons.Rounded.SkipPrevious, previousText, modifier = Modifier.size(sideIconSize))
+            }
+
+            PlayerPrimaryControlButton(
+                onClick = {
+                    haptics.toggle(!isPlaying)
+                    onTogglePlay()
+                },
+                shapes = ButtonDefaults.shapes(shape = CircleShape),
+                interactionSource = playPauseInteractionSource,
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = centerBg,
+                        contentColor = centerFg,
+                    ),
+                contentPadding = PaddingValues(0.dp),
+                modifier =
+                    Modifier
+                        .size(centerSize)
+                        .graphicsLayer {
+                            scaleX = centerScale
+                            scaleY = centerScale
+                        }.pointerHoverIcon(PointerIcon.Hand)
+                        .playerControlAlpha()
+                        .tvFocusHighlight(CircleShape, scale = 1f, color = centerFg)
+                        .then(
+                            if (playPauseFocusRequester != null) {
+                                Modifier.focusRequester(playPauseFocusRequester)
+                            } else {
+                                Modifier
+                            },
+                        ),
+            ) {
+                if (isLoading && showLoadingIndicator) {
+                    ContainedLoadingIndicator(
+                        modifier =
+                            Modifier.size(centerIconSize).semantics {
+                                contentDescription = loadingLabel
+                            },
+                    )
+                } else {
+                    Icon(
+                        if (isPlaying) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                        if (isPlaying) pauseText else playText,
+                        modifier = Modifier.size(centerIconSize),
+                    )
+                }
+            }
+
+            PlayerPrimaryControlButton(
+                onClick = { onSkipNext?.invoke() },
+                enabled = onSkipNext != null,
+                shapes = ButtonDefaults.shapes(shape = CircleShape),
+                interactionSource = nextInteractionSource,
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = sideBg,
+                        contentColor = sideButtonContentColor,
+                    ),
+                contentPadding = PaddingValues(0.dp),
+                modifier =
+                    Modifier
+                        .size(sideSize)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .tvFocusHighlight(CircleShape, scale = 1f)
+                        .playerControlBlend()
+                        .episodeLongPress(onSkipNext != null, forward = true, action = onLongSkipNext),
+            ) {
+                Icon(MetrolistIcons.Rounded.SkipNext, nextText, modifier = Modifier.size(sideIconSize))
+            }
+        }
+        return
+    }
+
     val compactFactor = if (buttonHeight < 48.dp) 0.55f else 1f
     val restingPlayWeight = 1.9f * compactFactor
     val restingSideWeight = 0.6f
@@ -424,7 +555,6 @@ fun PlayerPrimaryControls(
         )
 
     val effectiveSideButtonHeight = sideButtonHeight ?: buttonHeight
-    val isCompact = buttonHeight < 52.dp
     val minPlayWidth =
         if (buttonHeight < 40.dp) {
             44.dp

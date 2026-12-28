@@ -183,6 +183,7 @@ import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
 import com.metrolist.android.ui.component.FloatingTopAppBar
+import com.metrolist.android.ui.component.LocalOneUiTopBarInset
 import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.component.TopBarIconButton
 import com.metrolist.android.ui.component.floatingBarCircle
@@ -257,6 +258,7 @@ import com.metrolist.shared.deviceconnect.DeviceConnectPairingHost
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_login
 import com.metrolist.shared.generated.resources.action_not_now
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.continue_playback_message
@@ -280,6 +282,7 @@ import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.update_available_title
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_action
 import com.metrolist.shared.generated.resources.updates_available_message
@@ -317,6 +320,7 @@ import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
+import com.metrolist.shared.ui.components.CollapsingTopAppBar
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.DynamicNotificationPill
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
@@ -374,6 +378,7 @@ import com.metrolist.shared.ui.screens.pageKey
 import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.LocalMouseScrollFactors
@@ -495,7 +500,7 @@ fun MetrolistApp(
         val baseAppBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         val appBackground =
             if (LocalNativeWindowBlurActive.current) {
-                baseAppBackground.copy(alpha = 0.72f)
+                baseAppBackground.copy(alpha = 0.86f)
             } else {
                 baseAppBackground
             }
@@ -887,7 +892,13 @@ fun MetrolistApp(
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
         val useFloatingTopBar = Settings.shared.floatingTopBar && !hasDesktopCaption
-        val topAppBarScrollBehavior = appBarScrollBehavior()
+        val useOneUiTabHeader = LocalOneUiDesign.current && !useDesktopUi && !usesDirectionalNavigation && !useFloatingTopBar
+        val topAppBarScrollBehavior =
+            if (useOneUiTabHeader) {
+                TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+            } else {
+                appBarScrollBehavior()
+            }
         val selectedRailFocusRequester = remember { FocusRequester() }
         val contentFocusRequester = remember { FocusRequester() }
         val railFocusGate = remember { TvRailFocusGate() }
@@ -1481,12 +1492,22 @@ fun MetrolistApp(
                                     }
                                 }
                             }
+                        val oneUiTopBarInsetProvider: (() -> Dp)? =
+                            if (useOneUiTabHeader) {
+                                {
+                                    (OneUiTokens.ExpandedTopBarHeight + with(density) { topAppBarScrollBehavior.state.heightOffset.toDp() })
+                                        .coerceAtLeast(OneUiTokens.CollapsedTopBarHeight)
+                                }
+                            } else {
+                                null
+                            }
                         CompositionLocalProvider(
                             LocalContentObscured provides contentObscured,
                             LocalFloatingNavBar provides useFloatingNavBar,
                             LocalPlayerExpanded provides isPlayerExpanded,
                             LocalPlayerExpandedOrExpanding provides isPlayerExpandedOrExpanding,
                             LocalImmersiveContent provides immersiveContent,
+                            LocalOneUiTopBarInset provides oneUiTopBarInsetProvider,
                         ) {
                             MetrolistNavigationScaffold(
                                 navigator = navigator,
@@ -1714,21 +1735,57 @@ fun MetrolistApp(
                                                         appAccountButton(if (useFloatingTopBar) Modifier.floatingBarCircle() else Modifier)
                                                     }
                                                 }
+                                                val topBarColor =
+                                                    when {
+                                                        pureBlack -> Color.Black
+                                                        LocalOneUiDesign.current -> MaterialTheme.colorScheme.surface
+                                                        else -> MaterialTheme.colorScheme.surfaceContainer
+                                                    }.let {
+                                                        if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.86f) else it
+                                                    }
                                                 if (useFloatingTopBar) {
                                                     FloatingTopAppBar(
                                                         title = topBarTitle,
                                                         subtitle = topBarSubtitle,
                                                         actions = topBarActions,
                                                     )
-                                                } else {
-                                                    val topBarColor =
-                                                        when {
-                                                            pureBlack -> Color.Black
-                                                            LocalOneUiDesign.current -> MaterialTheme.colorScheme.surface
-                                                            else -> MaterialTheme.colorScheme.surfaceContainer
-                                                        }.let {
-                                                            if (LocalNativeWindowBlurActive.current) it.copy(alpha = 0.72f) else it
+                                                } else if (useOneUiTabHeader) {
+                                                    val oneUiTitle =
+                                                        when (displayedTopBarRoute) {
+                                                            Screen.Home -> stringResource(Res.string.app_name)
+                                                            Screen.Library -> stringResource(Res.string.filter_library)
+                                                            Screen.EasterEgg -> stringResource(Res.string.mysterious_fourth_tab)
+                                                            else -> null
                                                         }
+                                                    val oneUiSubtitle =
+                                                        when {
+                                                            displayedTopBarRoute == Screen.Home && isOffline -> {
+                                                                stringResource(Res.string.offline_mode)
+                                                            }
+
+                                                            showUpdateWarning -> {
+                                                                stringResource(Res.string.update_available_title)
+                                                            }
+
+                                                            else -> {
+                                                                null
+                                                            }
+                                                        }
+                                                    CollapsingTopAppBar(
+                                                        title = oneUiTitle,
+                                                        subtitle = oneUiSubtitle,
+                                                        actions = topBarActions,
+                                                        colors =
+                                                            TopAppBarDefaults.topAppBarColors(
+                                                                containerColor = topBarColor,
+                                                                scrolledContainerColor = topBarColor,
+                                                                titleContentColor = MaterialTheme.colorScheme.onSurface,
+                                                                actionIconContentColor = MaterialTheme.colorScheme.onSurface,
+                                                                navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                                                            ),
+                                                        scrollBehavior = topAppBarScrollBehavior,
+                                                    )
+                                                } else {
                                                     TopAppBar(
                                                         expandedHeight = TabTopBarHeight,
                                                         navigationIcon = {

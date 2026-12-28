@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.theme.LocalOneUiDesign
 import com.metrolist.shared.ui.theme.OneUiTokens
@@ -53,7 +55,7 @@ import com.metrolist.shared.ui.theme.OneUiTokens
 val LocalFloatingNavBar = compositionLocalOf { false }
 
 private val FloatingBarHeight = 64.dp
-private val OneUiFloatingBarHeight = 58.dp
+private val OneUiFloatingBarHeight = 60.dp
 private val FloatingItemHeight = 48.dp
 private val FloatingBarShadow = 6.dp
 private val OneUiFloatingBarShadow = 3.dp
@@ -206,6 +208,41 @@ private fun <T> FloatingNavigationItem(
         if (selected) selectedContent else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "floatingItemContent",
     )
+    if (oneUi) {
+        Column(
+            modifier =
+                modifier
+                    .height(FloatingItemHeight)
+                    .clip(CircleShape)
+                    .background(indicator)
+                    .focusOutline(CircleShape)
+                    .selectable(
+                        selected = selected,
+                        onClick = onClick,
+                        role = Role.Tab,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(enableFocusIndication = false),
+                    ).padding(horizontal = 18.dp, vertical = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = if (selected) item.selectedIcon else item.icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = item.label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        return
+    }
     Row(
         modifier =
             modifier
@@ -237,7 +274,7 @@ private fun <T> FloatingNavigationItem(
             text = item.label,
             color = contentColor,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (oneUi && selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

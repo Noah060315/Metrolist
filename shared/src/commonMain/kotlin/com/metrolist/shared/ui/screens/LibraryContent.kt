@@ -10,6 +10,7 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +39,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -159,6 +163,9 @@ import com.metrolist.shared.ui.navigation.blockInput
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.player.staticConnectedLeadingButtonShapes
 import com.metrolist.shared.ui.player.staticConnectedTrailingButtonShapes
+import com.metrolist.shared.ui.settings.connectedShape
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.DragScrollableGrid
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -521,8 +528,16 @@ fun LibraryContent(
             haptics.perform(HapticEvent.DRAG_SNAP)
             if (persist) onManualOrderChange(reorderOrder)
         }
+        val oneUi = LocalOneUiDesign.current
         val sizedGrid = isGridView && useGridItemSize && pinchColumns == 0
-        val gridGap = if (isGridView) (14 - (if (pinchColumns > 0) pinchColumns else gridColumns) * 2).dp else 8.dp
+        val gridGap =
+            if (isGridView) {
+                (14 - (if (pinchColumns > 0) pinchColumns else gridColumns) * 2).dp
+            } else if (oneUi) {
+                0.dp
+            } else {
+                8.dp
+            }
         val currentLayout =
             LibraryLayout(
                 isGridView,
@@ -661,7 +676,7 @@ fun LibraryContent(
                             span = { GridItemSpan(if (isGridView) 1 else maxLineSpan) },
                         ) { index ->
                             val playlist = searchedAutoPlaylists[index]
-                            Box(Modifier.animateItem()) {
+                            val rowContent: @Composable () -> Unit = {
                                 itemContainer(
                                     HiddenLibraryItem(
                                         HiddenLibraryItemType.AUTO,
@@ -674,6 +689,43 @@ fun LibraryContent(
                                     { onAutoPlaylistClick(playlist.type) },
                                 ) {
                                     AutoPlaylistItem(playlist, isGridView, sharedArtwork("auto_${playlist.type}"))
+                                }
+                            }
+                            if (oneUi && !isGridView) {
+                                val rowShape =
+                                    connectedShape(
+                                        first = index == 0,
+                                        last = index == searchedAutoPlaylists.lastIndex,
+                                        outer = OneUiTokens.CardCornerRadius,
+                                        inner = 0.dp,
+                                    )
+                                Column(Modifier.animateItem().fillMaxWidth()) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clip(rowShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainer),
+                                    ) {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                                rowContent()
+                                            }
+                                            if (index < searchedAutoPlaylists.lastIndex) {
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                                                    thickness = OneUiTokens.DividerThickness,
+                                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (index == searchedAutoPlaylists.lastIndex && searchedItems.isNotEmpty()) {
+                                        Spacer(Modifier.height(12.dp))
+                                    }
+                                }
+                            } else {
+                                Box(Modifier.animateItem()) {
+                                    rowContent()
                                 }
                             }
                         }
@@ -736,38 +788,68 @@ fun LibraryContent(
                                             dragGestureDetector =
                                                 if (isDesktop) DragGestureDetector.Press else DragGestureDetector.LongPress,
                                         )
-                                    itemContainer(
-                                        HiddenLibraryItem.from(item),
-                                        item,
-                                        isGridView,
-                                        {
-                                            dispatchLibraryItemClick(searchedItems, index, onPlaySongs, onItemClick)
-                                        },
-                                    ) {
-                                        LibraryItem(
-                                            artistLabel = text.artist,
-                                            item = item,
-                                            isGridView = isGridView,
-                                            artworkModifier = sharedArtwork(item.libraryReorderKey),
-                                            isCurrent = item is SongItem && playback.isCurrent,
-                                            isPlaying = playback.isPlaying,
-                                            reorderHandle =
-                                                if (reorderEnabled && searchedItems.size > 1) {
-                                                    { modifier ->
-                                                        ReorderMenu(
-                                                            onMoveUp = moveTo(index - 1),
-                                                            onMoveDown = moveTo(index + 1),
-                                                            onMoveToTop = moveTo(0),
-                                                            onMoveToBottom = moveTo(searchedItems.lastIndex),
-                                                            modifier = modifier,
-                                                            dragHandleModifier = dragHandleModifier,
-                                                            onArtwork = true,
-                                                        )
-                                                    }
-                                                } else {
-                                                    null
-                                                },
-                                        )
+                                    val rowContent: @Composable () -> Unit = {
+                                        itemContainer(
+                                            HiddenLibraryItem.from(item),
+                                            item,
+                                            isGridView,
+                                            {
+                                                dispatchLibraryItemClick(searchedItems, index, onPlaySongs, onItemClick)
+                                            },
+                                        ) {
+                                            LibraryItem(
+                                                artistLabel = text.artist,
+                                                item = item,
+                                                isGridView = isGridView,
+                                                artworkModifier = sharedArtwork(item.libraryReorderKey),
+                                                isCurrent = item is SongItem && playback.isCurrent,
+                                                isPlaying = playback.isPlaying,
+                                                reorderHandle =
+                                                    if (reorderEnabled && searchedItems.size > 1) {
+                                                        { modifier ->
+                                                            ReorderMenu(
+                                                                onMoveUp = moveTo(index - 1),
+                                                                onMoveDown = moveTo(index + 1),
+                                                                onMoveToTop = moveTo(0),
+                                                                onMoveToBottom = moveTo(searchedItems.lastIndex),
+                                                                modifier = modifier,
+                                                                dragHandleModifier = dragHandleModifier,
+                                                                onArtwork = true,
+                                                            )
+                                                        }
+                                                    } else {
+                                                        null
+                                                    },
+                                            )
+                                        }
+                                    }
+                                    if (oneUi && !isGridView) {
+                                        val rowShape =
+                                            connectedShape(
+                                                first = index == 0,
+                                                last = index == searchedItems.lastIndex,
+                                                outer = OneUiTokens.CardCornerRadius,
+                                                inner = 0.dp,
+                                            )
+                                        Column(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clip(rowShape)
+                                                .background(MaterialTheme.colorScheme.surfaceContainer),
+                                        ) {
+                                            Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                                rowContent()
+                                            }
+                                            if (index < searchedItems.lastIndex) {
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                                                    thickness = OneUiTokens.DividerThickness,
+                                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        rowContent()
                                     }
                                 }
                             }

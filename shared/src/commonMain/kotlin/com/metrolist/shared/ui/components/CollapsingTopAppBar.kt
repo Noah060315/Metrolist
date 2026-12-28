@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -35,10 +37,12 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.lerp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.lerp as lerpFontWeight
 
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.font.lerp as lerpFontWeight
 fun CollapsingTopAppBar(
     title: String?,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
     colors: TopAppBarColors = TopAppBarDefaults.topAppBarColors(),
@@ -56,7 +61,7 @@ fun CollapsingTopAppBar(
     val typography = MaterialTheme.typography
     val collapsedHeight =
         if (oneUi) {
-            56.dp
+            OneUiTokens.CollapsedTopBarHeight
         } else {
             maxOf(
                 TopAppBarDefaults.LargeAppBarCollapsedHeight,
@@ -65,7 +70,7 @@ fun CollapsingTopAppBar(
         }
     val expandedHeight =
         if (oneUi) {
-            188.dp
+            OneUiTokens.ExpandedTopBarHeight
         } else {
             maxOf(
                 TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight,
@@ -110,6 +115,7 @@ fun CollapsingTopAppBar(
                     if (title != null) {
                         CollapsingTopAppBarTitle(
                             title = title,
+                            subtitle = subtitle,
                             color = colors.titleContentColor,
                             collapsedFraction = fractionProvider,
                             oneUi = oneUi,
@@ -131,59 +137,81 @@ fun CollapsingTopAppBar(
             val navigation = measurables[0].measure(controlsConstraints)
             val actionsPlaceable = measurables[2].measure(controlsConstraints)
             val inset = 16.dp.roundToPx()
-            val titleHeight =
-                measurables[1]
-                    .minIntrinsicHeight((constraints.maxWidth - 2 * inset).coerceAtLeast(0))
-                    .coerceAtMost(constraints.maxHeight)
-            val collapsedY = (toolbarHeight - titleHeight) / 2
-            val expandedY =
-                if (oneUi) {
-                    ((expandedHeight.roundToPx() - titleHeight) / 2).coerceAtLeast(collapsedY)
-                } else {
-                    (expandedHeight.roundToPx() - titleHeight - 16.dp.roundToPx()).coerceAtLeast(0)
+            if (oneUi) {
+                // Match One UI ToolbarLayout: keep action icons on the bottom reachability row.
+                val toolbarTop = (constraints.maxHeight - toolbarHeight).coerceAtLeast(0)
+                val titleStart = maxOf(inset, navigation.width)
+                val titleEnd = maxOf(inset, actionsPlaceable.width)
+                val collapsedMaxWidth = (constraints.maxWidth - titleStart - titleEnd).coerceAtLeast(0)
+                val expandedMaxWidth = (constraints.maxWidth - 2 * inset).coerceAtLeast(0)
+                val titleMaxWidth = (expandedMaxWidth + (collapsedMaxWidth - expandedMaxWidth) * fraction).roundToInt()
+                val titlePlaceable =
+                    measurables[1].measure(
+                        constraints.copy(
+                            minWidth = 0,
+                            minHeight = 0,
+                            maxWidth = titleMaxWidth,
+                        ),
+                    )
+                val expandedY = ((toolbarTop - titlePlaceable.height) / 2).coerceAtLeast(0)
+                val collapsedY = toolbarTop + (toolbarHeight - titlePlaceable.height) / 2
+                val titleY = (expandedY + (collapsedY - expandedY) * fraction).roundToInt()
+                val expandedX = ((constraints.maxWidth - titlePlaceable.width) / 2).coerceAtLeast(inset)
+                val titleX = (expandedX + (titleStart - expandedX) * fraction).roundToInt()
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    navigation.placeRelative(0, toolbarTop + (toolbarHeight - navigation.height) / 2)
+                    titlePlaceable.placeRelative(titleX, titleY)
+                    actionsPlaceable.placeRelative(
+                        constraints.maxWidth - actionsPlaceable.width,
+                        toolbarTop + (toolbarHeight - actionsPlaceable.height) / 2,
+                    )
                 }
-            val titleY =
-                (expandedY + (collapsedY - expandedY) * fraction)
-                    .roundToInt()
-                    .coerceIn(0, (constraints.maxHeight - titleHeight).coerceAtLeast(0))
+            } else {
+                val titleHeight =
+                    measurables[1]
+                        .minIntrinsicHeight((constraints.maxWidth - 2 * inset).coerceAtLeast(0))
+                        .coerceAtMost(constraints.maxHeight)
+                val expandedY = (expandedHeight.roundToPx() - titleHeight - 16.dp.roundToPx()).coerceAtLeast(0)
+                val collapsedY = (toolbarHeight - titleHeight) / 2
+                val titleY =
+                    (expandedY + (collapsedY - expandedY) * fraction)
+                        .roundToInt()
+                        .coerceIn(0, (constraints.maxHeight - titleHeight).coerceAtLeast(0))
 
-            fun titleInset(
-                controlWidth: Int,
-                controlHeight: Int,
-            ): Int {
-                val controlBottom = (toolbarHeight + controlHeight) / 2
-                val distanceToControls = expandedY - controlBottom
-                // Finish the horizontal move before the title reaches the controls vertically.
-                val progress =
-                    if (distanceToControls > 0) {
-                        ((expandedY - titleY).toFloat() / distanceToControls).coerceIn(0f, 1f)
-                    } else {
-                        1f
-                    }
-                return (inset + (maxOf(inset, controlWidth) - inset) * progress).roundToInt()
-            }
-
-            val titleStart = titleInset(navigation.width, navigation.height)
-            val titleEnd = titleInset(actionsPlaceable.width, actionsPlaceable.height)
-            val titlePlaceable =
-                measurables[1].measure(
-                    constraints.copy(
-                        minWidth = 0,
-                        minHeight = 0,
-                        maxWidth = (constraints.maxWidth - titleStart - titleEnd).coerceAtLeast(0),
-                    ),
-                )
-            val titleX =
-                if (oneUi) {
-                    val expandedX = ((constraints.maxWidth - titlePlaceable.width) / 2).coerceAtLeast(inset)
-                    (expandedX + (titleStart - expandedX) * fraction).roundToInt()
-                } else {
-                    titleStart
+                fun titleInset(
+                    controlWidth: Int,
+                    controlHeight: Int,
+                ): Int {
+                    val controlBottom = (toolbarHeight + controlHeight) / 2
+                    val distanceToControls = expandedY - controlBottom
+                    // Finish the horizontal move before the title reaches the controls vertically.
+                    val progress =
+                        if (distanceToControls > 0) {
+                            ((expandedY - titleY).toFloat() / distanceToControls).coerceIn(0f, 1f)
+                        } else {
+                            1f
+                        }
+                    return (inset + (maxOf(inset, controlWidth) - inset) * progress).roundToInt()
                 }
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                navigation.placeRelative(0, (toolbarHeight - navigation.height) / 2)
-                titlePlaceable.placeRelative(titleX, titleY)
-                actionsPlaceable.placeRelative(constraints.maxWidth - actionsPlaceable.width, (toolbarHeight - actionsPlaceable.height) / 2)
+
+                val titleStart = titleInset(navigation.width, navigation.height)
+                val titleEnd = titleInset(actionsPlaceable.width, actionsPlaceable.height)
+                val titlePlaceable =
+                    measurables[1].measure(
+                        constraints.copy(
+                            minWidth = 0,
+                            minHeight = 0,
+                            maxWidth = (constraints.maxWidth - titleStart - titleEnd).coerceAtLeast(0),
+                        ),
+                    )
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    navigation.placeRelative(0, (toolbarHeight - navigation.height) / 2)
+                    titlePlaceable.placeRelative(titleStart, titleY)
+                    actionsPlaceable.placeRelative(
+                        constraints.maxWidth - actionsPlaceable.width,
+                        (toolbarHeight - actionsPlaceable.height) / 2,
+                    )
+                }
             }
         }
     }
@@ -193,23 +221,51 @@ fun CollapsingTopAppBar(
 @Composable
 private fun CollapsingTopAppBarTitle(
     title: String,
+    subtitle: String?,
     color: Color,
     collapsedFraction: () -> Float,
     oneUi: Boolean,
 ) {
     val fraction = collapsedFraction()
-    Text(
-        text = title,
-        color = color,
-        style = lerp(MaterialTheme.typography.displaySmall, MaterialTheme.typography.titleLarge, fraction),
-        fontWeight =
-            if (oneUi) {
-                lerpFontWeight(FontWeight.Normal, FontWeight.SemiBold, fraction)
-            } else {
-                MaterialTheme.typography.titleLargeEmphasized.fontWeight
-            },
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.semantics { heading() },
-    )
+    if (oneUi && !subtitle.isNullOrBlank()) {
+        val subtitleAlpha = (1f - fraction * 2.5f).coerceIn(0f, 1f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = title,
+                color = color,
+                style = lerp(MaterialTheme.typography.displaySmall, MaterialTheme.typography.titleLarge, fraction),
+                fontWeight = lerpFontWeight(FontWeight.Normal, FontWeight.SemiBold, fraction),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() },
+            )
+            if (subtitleAlpha > 0f) {
+                Text(
+                    text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.alpha(subtitleAlpha),
+                )
+            }
+        }
+    } else {
+        Text(
+            text = title,
+            color = color,
+            style = lerp(MaterialTheme.typography.displaySmall, MaterialTheme.typography.titleLarge, fraction),
+            fontWeight =
+                if (oneUi) {
+                    lerpFontWeight(FontWeight.Normal, FontWeight.SemiBold, fraction)
+                } else {
+                    MaterialTheme.typography.titleLargeEmphasized.fontWeight
+                },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
 }

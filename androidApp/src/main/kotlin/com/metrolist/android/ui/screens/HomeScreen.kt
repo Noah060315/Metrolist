@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,12 +22,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
@@ -102,6 +105,8 @@ import com.metrolist.shared.ui.screens.HomeShelf
 import com.metrolist.shared.ui.screens.forOfflineMode
 import com.metrolist.shared.ui.screens.homeContentText
 import com.metrolist.shared.ui.screens.offlineHomeEmptyText
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.wrapped.WrappedHomeCard
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.flow.Flow
@@ -482,6 +487,7 @@ private fun HomeFloatingActions(
         exit = fadeOut() + slideOutVertically { it / 2 },
         modifier = modifier.padding(bottom = bottomInsetState.value),
     ) {
+        val oneUi = LocalOneUiDesign.current
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -489,9 +495,21 @@ private fun HomeFloatingActions(
         ) {
             SmallFloatingActionButton(
                 onClick = onRecognizeMusic,
-                shape = RoundedCornerShape(8.dp),
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = if (oneUi) CircleShape else RoundedCornerShape(8.dp),
+                containerColor = if (oneUi) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.primaryContainer,
+                contentColor = if (oneUi) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
+                elevation =
+                    if (oneUi) {
+                        FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp)
+                    } else {
+                        FloatingActionButtonDefaults.elevation()
+                    },
+                modifier =
+                    if (oneUi) {
+                        Modifier.border(OneUiTokens.DividerThickness, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    } else {
+                        Modifier
+                    },
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.AudioCapture,
@@ -500,7 +518,25 @@ private fun HomeFloatingActions(
             }
             FloatingActionButton(
                 onClick = onShuffle,
-                shape = RoundedCornerShape(12.dp),
+                shape = if (oneUi) CircleShape else RoundedCornerShape(12.dp),
+                containerColor =
+                    if (oneUi) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        FloatingActionButtonDefaults.containerColor
+                    },
+                contentColor =
+                    if (oneUi) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                elevation =
+                    if (oneUi) {
+                        FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp)
+                    } else {
+                        FloatingActionButtonDefaults.elevation()
+                    },
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Rounded.Shuffle,

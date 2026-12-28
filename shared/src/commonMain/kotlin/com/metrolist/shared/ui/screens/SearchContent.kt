@@ -158,6 +158,8 @@ import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.widthBreakpoint
 import com.metrolist.shared.ui.theme.ComponentShapes
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
+import com.metrolist.shared.ui.theme.OneUiTokens
 import com.metrolist.shared.ui.theme.gridCellInset
 import com.metrolist.shared.ui.theme.gridCellShape
 import com.metrolist.shared.ui.tv.RequestTvFocus
@@ -437,17 +439,25 @@ private fun SearchEmptyState(
         )
     }
 
+    val oneUi = LocalOneUiDesign.current
     val listState = rememberLazyListState()
     DragScrollableColumn(
         state = listState,
         modifier = modifier.fillMaxWidth().desktopArrowScroll(listState),
         contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp + bottomContentPadding),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(if (oneUi) 12.dp else 24.dp),
     ) {
         if (recentSearchItems.isNotEmpty()) {
             item {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
+                val recentBody: @Composable () -> Unit = {
+                    Column(
+                        modifier =
+                            if (oneUi) {
+                                Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                            } else {
+                                Modifier.fillMaxWidth()
+                            },
+                    ) {
                         RecentSectionTitle(
                             title = text.recentFromSearches,
                             onClearClick = { confirmClearRecent = true },
@@ -488,6 +498,20 @@ private fun SearchEmptyState(
                         }
                     }
                 }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = ContentMaxWidth).fillMaxWidth()) {
+                        if (oneUi) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                shape = RoundedCornerShape(OneUiTokens.CardCornerRadius),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                content = recentBody,
+                            )
+                        } else {
+                            recentBody()
+                        }
+                    }
+                }
             }
         }
 
@@ -508,54 +532,85 @@ private fun SearchEmptyState(
                                     }
                                 },
                         )
-                        Spacer(Modifier.height(12.dp))
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            searchHistory.forEach { historyItem ->
-                                Row(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 60.dp)
-                                            .focusOutline(RoundedCornerShape(ComponentShapes.SearchItemCornerRadius))
-                                            .clip(RoundedCornerShape(ComponentShapes.SearchItemCornerRadius))
-                                            .tvRowActions()
-                                            .combinedClickable(
-                                                onClick = { onHistoryItemClick(historyItem) },
-                                                onLongClickLabel = text.removeRecentSearchAction,
-                                                onLongClick = { historyItemToRemove = historyItem },
-                                            ).padding(horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    Icon(
-                                        MetrolistIcons.Outlined.History,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(24.dp),
-                                    )
-                                    Text(
-                                        text = historyItem,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    IconButton(
-                                        onClick = { onHistoryItemInsert(historyItem) },
-                                        shapes = IconButtonDefaults.shapes(),
+                        Spacer(Modifier.height(if (oneUi) 8.dp else 12.dp))
+                        val historyRows: @Composable () -> Unit = {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(if (oneUi) 0.dp else 2.dp),
+                            ) {
+                                searchHistory.forEachIndexed { index, historyItem ->
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = if (oneUi) 56.dp else 60.dp)
+                                                .focusOutline(
+                                                    if (oneUi) {
+                                                        RoundedCornerShape(0.dp)
+                                                    } else {
+                                                        RoundedCornerShape(ComponentShapes.SearchItemCornerRadius)
+                                                    },
+                                                ).clip(
+                                                    if (oneUi) {
+                                                        RoundedCornerShape(0.dp)
+                                                    } else {
+                                                        RoundedCornerShape(ComponentShapes.SearchItemCornerRadius)
+                                                    },
+                                                ).tvRowActions()
+                                                .combinedClickable(
+                                                    onClick = { onHistoryItemClick(historyItem) },
+                                                    onLongClickLabel = text.removeRecentSearchAction,
+                                                    onLongClick = { historyItemToRemove = historyItem },
+                                                ).padding(horizontal = if (oneUi) 20.dp else 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                                     ) {
                                         Icon(
-                                            imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = text.useSearchText,
+                                            MetrolistIcons.Outlined.History,
+                                            contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(22.dp).rotate(45f),
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                        Text(
+                                            text = historyItem,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        IconButton(
+                                            onClick = { onHistoryItemInsert(historyItem) },
+                                            shapes = IconButtonDefaults.shapes(),
+                                        ) {
+                                            Icon(
+                                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = text.useSearchText,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(22.dp).rotate(45f),
+                                            )
+                                        }
+                                    }
+                                    if (oneUi && index < searchHistory.lastIndex) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = OneUiTokens.DividerHorizontalInset),
+                                            thickness = OneUiTokens.DividerThickness,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
                                         )
                                     }
                                 }
+                            }
+                        }
+                        if (oneUi) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                shape = RoundedCornerShape(OneUiTokens.CardCornerRadius),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                content = historyRows,
+                            )
+                        } else {
+                            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                historyRows()
                             }
                         }
                     }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.theme.LocalOneUiDesign
 import com.metrolist.shared.ui.tv.tvFloatingButton
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 
@@ -147,6 +149,8 @@ fun ScrollingAddButton(
     content: @Composable () -> Unit = {},
 ) {
     val isTv = LocalIsTv.current
+    val oneUi = LocalOneUiDesign.current && !isTv
+    val fabShape = if (oneUi) CircleShape else FloatingActionButtonDefaults.shape
     val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val spatial = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
     val labelSpatial = MaterialTheme.motionScheme.fastSpatialSpec<IntSize>()
@@ -160,12 +164,30 @@ fun ScrollingAddButton(
         Box {
             FloatingActionButton(
                 onClick = onClick,
+                shape = fabShape,
+                containerColor =
+                    if (oneUi) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        FloatingActionButtonDefaults.containerColor
+                    },
+                contentColor =
+                    if (oneUi) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    },
+                elevation =
+                    if (oneUi) {
+                        FloatingActionButtonDefaults.elevation(defaultElevation = 3.dp)
+                    } else {
+                        FloatingActionButtonDefaults.elevation()
+                    },
                 modifier =
                     Modifier
                         .tvFloatingButton()
-                        .navigationPopupSource(
-                            FloatingActionButtonDefaults.shape,
-                        ).tvFocusHighlight(FloatingActionButtonDefaults.shape),
+                        .navigationPopupSource(fabShape)
+                        .tvFocusHighlight(fabShape),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp),
