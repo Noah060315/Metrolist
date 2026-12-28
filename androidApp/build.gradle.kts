@@ -613,6 +613,7 @@ dependencies {
 
     implementation(libs.media3.common)
     implementation(libs.media3.exoplayer)
+    implementation(libs.nextlib.media3ext)
     implementation(project(":opusDecoder"))
     implementation(libs.media3.inspector)
     implementation(libs.media3.exoplayer.hls)

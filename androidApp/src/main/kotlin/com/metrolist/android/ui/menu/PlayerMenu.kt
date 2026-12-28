@@ -63,7 +63,6 @@ import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.decodableVideoHeight
 import com.metrolist.android.playback.launchSystemEqualizer
-import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
@@ -113,8 +112,6 @@ import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.isDislikedAsState
 import com.metrolist.shared.ui.components.rememberModalSheetState
-import com.metrolist.shared.ui.equalizer.EqualizerDialog
-import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.ExpressiveMediaMenuHeader
 import com.metrolist.shared.ui.menu.albumNavigationMenuAction
@@ -200,7 +197,6 @@ fun PlayerMenu(
     val isTv = LocalIsTv.current
     val menuSheetState = rememberModalSheetState()
     var showPlaybackSpeed by remember { mutableStateOf(false) }
-    var showEqualizer by remember { mutableStateOf(false) }
     val playerSession = LocalPlayerSession.current
     var showSleepTimer by remember { mutableStateOf(false) }
     if (playerSession != null) {
@@ -218,44 +214,6 @@ fun PlayerMenu(
                 onCancelTimer = playerSession::cancelSleepTimer,
             )
         }
-    }
-    if (showEqualizer) {
-        EqualizerDialog(
-            onDismiss = { if (isTv) showEqualizer = false else onDismiss() },
-            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
-            onOpenSystemEqualizer = {
-                if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
-                        systemEqualizerLauncher.launch(it)
-                    }
-                ) {
-                    Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
-                }
-            },
-            metroEqContent =
-                if (isTv) {
-                    null
-                } else {
-                    { close, searchAutoEq ->
-                        MetroEqSheet(
-                            onDismiss = close,
-                            varispeed = Settings.shared.varispeed,
-                            rememberProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
-                            initialAutoEqSearch = searchAutoEq,
-                        ) { onBack ->
-                            TempoPitchControls(
-                                speed = playbackSpeed,
-                                pitch = playbackPitch,
-                                onSpeedChange = onPlaybackSpeedChange,
-                                onPitchChange = onPlaybackPitchChange,
-                                speedEnabled = !isInListenTogetherRoom,
-                                varispeed = Settings.shared.varispeed,
-                                onDone = onBack,
-                            )
-                        }
-                    }
-                },
-        )
-        if (!isTv) return
     }
     var showVideoResolution by remember { mutableStateOf(false) }
     var downloadRefreshKey by remember { mutableIntStateOf(0) }
@@ -590,11 +548,24 @@ fun PlayerMenu(
                                     actions =
                                         listOfNotNull(
                                             equalizerMenuAction(onOpen = {
+                                                val sessionId = playerConnection?.audioSessionId ?: 0
+                                                val openSystemEqualizer = {
+                                                    if (!launchSystemEqualizer(context, sessionId) {
+                                                            systemEqualizerLauncher.launch(it)
+                                                        }
+                                                    ) {
+                                                        Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
                                                 if (isTv) {
-                                                    showEqualizer = true
+                                                    openSystemEqualizer()
+                                                    onDismiss()
                                                 } else {
                                                     coroutineScope.launch {
-                                                        if (menuSheetState.hide()) showEqualizer = true
+                                                        if (menuSheetState.hide()) {
+                                                            openSystemEqualizer()
+                                                            onDismiss()
+                                                        }
                                                     }
                                                 }
                                             }),

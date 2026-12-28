@@ -46,7 +46,7 @@ import com.metrolist.android.locale.rememberAppLanguageChoices
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
+import com.metrolist.android.playback.launchSystemEqualizer
 import com.metrolist.android.ui.components.AppIconSelectorDialog
 import com.metrolist.android.ui.components.getAvailableAppIcons
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -91,6 +91,7 @@ import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.search_history_removal_failed
 import com.metrolist.shared.generated.resources.settings_storage_summary
 import com.metrolist.shared.generated.resources.settings_updates_available_description
+import com.metrolist.shared.generated.resources.system_equalizer_unavailable
 import com.metrolist.shared.generated.resources.updates_no_updates
 import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
@@ -400,6 +401,9 @@ fun SettingsScreen(
         context.startActivitySafely(fallback)
     }
 
+    val systemEqualizerUnavailable = stringResource(Res.string.system_equalizer_unavailable)
+    val systemEqualizerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+
     Box(Modifier.fillMaxSize()) {
         SharedSettingsScreen(
             host =
@@ -415,7 +419,14 @@ fun SettingsScreen(
                             isBuffering = castState?.isBuffering == true,
                         )
                     },
-                    rememberMetroEqProfilePicker = { onPicked -> rememberMetroEqProfilePicker(onPicked) },
+                    onOpenSystemEqualizer = {
+                        if (!launchSystemEqualizer(context, playerConnection?.audioSessionId ?: 0) {
+                                systemEqualizerLauncher.launch(it)
+                            }
+                        ) {
+                            Toast.makeText(context, systemEqualizerUnavailable, Toast.LENGTH_SHORT).show()
+                        }
+                    },
                     onClose = onNavigateBack,
                     onOpenArtist = onNavigateToArtist,
                     homeSections = settingsHomeSections(homeState),

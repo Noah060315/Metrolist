@@ -6324,4 +6324,10 @@
     <string name="remote_api_revoke">Revoke</string>
     <!-- Translators: %1$s is the name of a client. -->
     <string name="remote_api_revoke_message">%1$s is disconnected and can no longer connect. This cannot be undone.</string>
+    <string name="audio_decoder_mode">Audio decoders</string>
+    <string name="audio_decoder_mode_description">Choose whether playback decodes audio with device decoders, FFmpeg, or both</string>
+    <string name="audio_decoder_device_only">Device decoders only</string>
+    <string name="audio_decoder_ffmpeg_only">FFmpeg decoders only</string>
+    <string name="audio_decoder_both">Both (Device and FFmpeg)</string>
+    <string name="settings_system_equalizer_description">Open Samsung SoundAlive or the system equalizer</string>
 </resources>

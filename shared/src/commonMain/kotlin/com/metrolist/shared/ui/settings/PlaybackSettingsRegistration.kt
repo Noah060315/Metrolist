@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.playback.automix.Automix
+import com.metrolist.shared.settings.AudioDecoderMode
 import com.metrolist.shared.settings.KeepScreenOnMode
 import com.metrolist.shared.settings.LoudnessLevel
 import com.metrolist.shared.settings.ResumeOnOpenMode
@@ -216,6 +217,33 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 }
             }
             if (host.platform == SettingsPlatform.ANDROID) {
+                val decoderChoices =
+                    listOf(
+                        SettingsChoice(
+                            AudioDecoderMode.DEVICE_ONLY.name,
+                            stringResource(Res.string.audio_decoder_device_only),
+                        ),
+                        SettingsChoice(
+                            AudioDecoderMode.FFMPEG_ONLY.name,
+                            stringResource(Res.string.audio_decoder_ffmpeg_only),
+                        ),
+                        SettingsChoice(
+                            AudioDecoderMode.BOTH.name,
+                            stringResource(Res.string.audio_decoder_both),
+                        ),
+                    )
+                val selectedDecoder = settings.audioDecoderMode
+                choice(
+                    id = "audioDecoderMode",
+                    title = stringResource(Res.string.audio_decoder_mode),
+                    valueLabel = decoderChoices.first { it.id == selectedDecoder.name }.label,
+                    choices = decoderChoices,
+                    selectedChoiceId = selectedDecoder.name,
+                    description = stringResource(Res.string.audio_decoder_mode_description),
+                ) {
+                    settings.audioDecoderMode = AudioDecoderMode.valueOf(it)
+                    host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
+                }
                 switch(
                     id = "audioTrackPlaybackParams",
                     title = stringResource(Res.string.audio_track_playback_params),
@@ -284,7 +312,15 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
                 settings.loudnessLevel = LoudnessLevel.valueOf(it)
                 host.onSettingChanged(SettingsChangeEffect.AUDIO, null)
             }
-            if (SettingsPageId.EQUALIZER in host.availablePages) {
+            val openSystemEqualizer = host.onOpenSystemEqualizer
+            if (host.platform == SettingsPlatform.ANDROID && openSystemEqualizer != null) {
+                action(
+                    id = "equalizer",
+                    title = stringResource(Res.string.system_equalizer),
+                    description = stringResource(Res.string.settings_system_equalizer_description),
+                    onClick = openSystemEqualizer,
+                )
+            } else if (SettingsPageId.EQUALIZER in host.availablePages) {
                 navigation(
                     "equalizer",
                     stringResource(Res.string.metroeq),

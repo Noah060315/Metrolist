@@ -49,6 +49,7 @@ import com.metrolist.shared.constants.ArtistFilter
 import com.metrolist.shared.constants.ArtistFilterKey
 import com.metrolist.shared.constants.ArtistNameAliasesJsonKey
 import com.metrolist.shared.constants.AudioBoostDbKey
+import com.metrolist.shared.constants.AudioDecoderModeKey
 import com.metrolist.shared.constants.AudioOffloadFailedBuildKey
 import com.metrolist.shared.constants.AudioOutputDeviceKey
 import com.metrolist.shared.constants.AudioOutputDeviceNameKey
@@ -497,6 +498,7 @@ class Settings(
 
     var varispeed by preference(VarispeedKey, false)
     var audioTrackPlaybackParams by preference(AudioTrackPlaybackParamsKey, false)
+    var audioDecoderMode by preference(AudioDecoderModeKey, AudioDecoderMode.DEVICE_ONLY)
     var equalizerProfilesJson by preference(EqualizerProfilesJsonKey, "")
     var equalizerCurrentProfileJson by preference(EqualizerCurrentProfileJsonKey, "")
     var equalizerActiveProfileId by preference(EqualizerActiveProfileIdKey, "")
@@ -1674,6 +1676,7 @@ class Settings(
                     CarLightsDeviceAddressKey,
                     CarLightsDeviceNameKey,
                     AudioOffloadFailedBuildKey,
+                    AudioDecoderModeKey,
                     PlayAlongsideOtherAppsKey,
                     "knownUploadIdsJson",
                     "hasNewUploads",
